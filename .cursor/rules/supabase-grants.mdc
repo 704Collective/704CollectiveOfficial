@@ -23,3 +23,7 @@ grant select on public.example to authenticated;
 grant usage, select on sequence public.example_id_seq to service_role;
 -- grant select on public.example to anon;  -- only if logged-out visitors must read it
 ```
+
+# Engineering rules
+
+- Any change that removes options.captchaToken from a Supabase auth call must turn Supabase captcha protection OFF in the same ship, or must not ship. One checker per Turnstile token.

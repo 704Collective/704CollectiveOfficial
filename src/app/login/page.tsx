@@ -24,6 +24,19 @@ const loginSchema = z.object({
 
 const emailSchema = z.string().email('Please enter a valid email address');
 
+const GENERIC_AUTH_ERROR = 'Something went wrong. Please try again.';
+const NO_ACCOUNT_MESSAGE = 'No account found for this email. Signed up with a different email? Try that one, or';
+
+function authErrorText(error: unknown): string {
+  const raw = error instanceof Error
+    ? error.message
+    : (typeof error === 'object' && error !== null && 'message' in error && typeof (error as { message: unknown }).message === 'string'
+      ? (error as { message: string }).message
+      : '');
+  const trimmed = raw.trim().slice(0, 160);
+  return trimmed || GENERIC_AUTH_ERROR;
+}
+
 export default function LoginPage() {
   return (
     <Suspense fallback={
@@ -155,54 +168,54 @@ function Login() {
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-      // Supabase verifies this token (captcha protection ON); do not pre-verify server-side.
-      options: { captchaToken: captchaToken || undefined },
-    });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+        // Supabase verifies this token (captcha protection ON); do not pre-verify server-side.
+        options: { captchaToken: captchaToken || undefined },
+      });
 
-    if (error) {
-      // Captcha tokens are single-use — reset so the user can retry.
-      resetCaptcha();
-      if (error.message.includes('Invalid login credentials')) {
-        // Check if email exists in profiles — if so, they likely signed up with Google
-        const { data } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('email', email.trim().toLowerCase())
-          .maybeSingle();
+      if (error) {
+        // Captcha tokens are single-use — reset so the user can retry.
+        resetCaptcha();
+        if (error.message.includes('Invalid login credentials')) {
+          // Check if email exists in profiles — if so, they likely signed up with Google
+          const { data } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('email', email.trim().toLowerCase())
+            .maybeSingle();
 
-        if (data) {
-          setShowGoogleHint(true);
-        } else {
-          toast.error('Invalid email or password. Please try again.');
+          if (data) {
+            setShowGoogleHint(true);
+          }
         }
-      } else if (error.message.includes('Email not confirmed')) {
-        toast.error('Please check your email and confirm your account.');
-      } else {
-        toast.error(error.message);
+        toast.error(authErrorText(error));
+        setLoading(false);
+        return;
       }
-      setLoading(false);
-      return;
-    }
 
-    const { data: authUser } = await supabase.auth.getUser();
-    const uid = authUser.user?.id;
-    if (!uid) {
-      setLoading(false);
-      toast.error('Could not resolve session');
-      return;
-    }
-    const { data: prof } = await supabase
-      .from('profiles')
-      .select('role, member_type, subscription_status, membership_override')
-      .eq('id', uid)
-      .maybeSingle();
+      const { data: authUser } = await supabase.auth.getUser();
+      const uid = authUser.user?.id;
+      if (!uid) {
+        setLoading(false);
+        toast.error('Could not resolve session');
+        return;
+      }
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('role, member_type, subscription_status, membership_override')
+        .eq('id', uid)
+        .maybeSingle();
 
-    toast.success('Welcome back!');
-    router.push(postAuthDestination(prof, { redirectTo: searchParams.get('redirect') ?? undefined }));
-    setLoading(false);
+      toast.success('Welcome back!');
+      router.push(postAuthDestination(prof, { redirectTo: searchParams.get('redirect') ?? undefined }));
+      setLoading(false);
+    } catch (err) {
+      toast.error(authErrorText(err));
+      setLoading(false);
+    }
   };
 
   const handleGoogleLogin = async () => {
@@ -252,30 +265,20 @@ function Login() {
           errorMsg.includes('not found')
         ) {
           setMagicLinkError({
-            message: 'No account found for this email -',
+            message: NO_ACCOUNT_MESSAGE,
             showSignupCta: true,
-          });
-        } else if (
-          errorCode === 'over_email_send_rate_limit' ||
-          errorCode === 'over_request_rate_limit' ||
-          errorMsg.includes('rate limit') ||
-          errorStatus === 429
-        ) {
-          setMagicLinkError({
-            message: 'Too many requests. Please wait a few minutes and try again.',
-            showSignupCta: false,
           });
         } else {
           setMagicLinkError({
-            message: 'Something went wrong. Please try again.',
+            message: authErrorText(error),
             showSignupCta: false,
           });
         }
         setMagicLinkLoading(false);
         return;
       }
-    } catch {
-      setMagicLinkError({ message: 'Network error. Please check your connection.', showSignupCta: false });
+    } catch (err) {
+      setMagicLinkError({ message: authErrorText(err), showSignupCta: false });
       setMagicLinkLoading(false);
       return;
     }
@@ -318,30 +321,20 @@ function Login() {
           errorMsg.includes('not found')
         ) {
           setMagicLinkError({
-            message: 'No account found for this email -',
+            message: NO_ACCOUNT_MESSAGE,
             showSignupCta: true,
-          });
-        } else if (
-          errorCode === 'over_email_send_rate_limit' ||
-          errorCode === 'over_request_rate_limit' ||
-          errorMsg.includes('rate limit') ||
-          errorStatus === 429
-        ) {
-          setMagicLinkError({
-            message: 'Too many requests. Please wait a few minutes and try again.',
-            showSignupCta: false,
           });
         } else {
           setMagicLinkError({
-            message: 'Something went wrong. Please try again.',
+            message: authErrorText(error),
             showSignupCta: false,
           });
         }
         setMagicLinkLoading(false);
         return;
       }
-    } catch {
-      setMagicLinkError({ message: 'Network error. Please check your connection.', showSignupCta: false });
+    } catch (err) {
+      setMagicLinkError({ message: authErrorText(err), showSignupCta: false });
       setMagicLinkLoading(false);
       return;
     }
@@ -526,8 +519,9 @@ function Login() {
                               href="/join"
                               style={{ color: '#C6A664', textDecoration: 'underline' }}
                             >
-                              join here →
+                              join here
                             </Link>
+                            .
                           </>
                         )}
                       </p>
@@ -625,8 +619,9 @@ function Login() {
                                 href="/join"
                                 style={{ color: '#C6A664', textDecoration: 'underline' }}
                               >
-                                join here →
+                                join here
                               </Link>
+                              .
                             </>
                           )}
                         </p>
