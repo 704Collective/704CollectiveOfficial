@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr';
 import Stripe from 'stripe';
 import { createRateLimiter } from '@/lib/upstash';
 import { recordRateLimit429 } from '@/lib/rateLimitMetrics';
+import { bfCouponId, isBfSaleActive } from '@/lib/bfSale';
 
 const limiter = createRateLimiter('create-checkout-session', 10);
 
@@ -158,6 +159,12 @@ export async function POST(request: NextRequest) {
       resolvedPromoId = found.id;
     }
 
+    // Ambassador price wins, then a typed promo, then the Black Friday coupon.
+    // isBfSaleActive is the window; bfCouponId is the test env coupon or the live fallback.
+    const bfCoupon = bfCouponId();
+    const applyBfCoupon =
+      !resolvedPromoId && !validatedAmbassadorId && isBfSaleActive() && bfCoupon.length > 0;
+
     const session = await stripe.checkout.sessions.create({
       ui_mode: 'embedded',
       mode: 'subscription',
@@ -179,8 +186,13 @@ export async function POST(request: NextRequest) {
               ambassador_tier: 'social',
             }
           : {}),
+        ...(applyBfCoupon ? { bf26: '1' } : {}),
       },
-      ...(resolvedPromoId ? { discounts: [{ promotion_code: resolvedPromoId }] } : {}),
+      ...(resolvedPromoId
+        ? { discounts: [{ promotion_code: resolvedPromoId }] }
+        : applyBfCoupon
+          ? { discounts: [{ coupon: bfCoupon }] }
+          : {}),
     });
 
     return NextResponse.json({

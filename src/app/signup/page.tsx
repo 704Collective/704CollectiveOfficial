@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { SOCIAL_TIER } from '@/lib/pricing';
+import { BF_SALE, isBfSaleActive } from '@/lib/bfWindow';
 import { useRouter } from 'next/navigation';
 import Nav from '@/components/Nav';
 import { MarketingPageRoot } from '@/components/MarketingPageRoot';
@@ -34,6 +35,8 @@ export default function SignupPage() {
   usePageTitle('Sign Up | 704 Collective');
   const router = useRouter();
   const [step, setStep] = useState<Step>('form');
+  const [bfSaleActive, setBfSaleActive] = useState(false);
+  useEffect(() => { setBfSaleActive(isBfSaleActive()); }, []);
 
   // Safety net: if the user arrives here with a live OAuth session but no
   // profile row (ghost session), sign them out so subsequent login attempts
@@ -349,7 +352,7 @@ export default function SignupPage() {
                   <Crown className="w-6 h-6 text-primary" />
                 </div>
                 <div className="text-center">
-                  <p className="font-semibold text-foreground mb-1">{SOCIAL_TIER.ctaLabel}</p>
+                  <p className="font-semibold text-foreground mb-1">{bfSaleActive ? `Join Now - $${BF_SALE.price}/mo` : SOCIAL_TIER.ctaLabel}</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     Unlock free RSVPs, guest passes, member-only events, and full community access.
                   </p>

@@ -7,6 +7,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import JsonLd from "@/components/JsonLd";
 import { organizationSchema704 } from "@/lib/jsonLdSchemas";
 import { Providers } from "@/components/Providers";
+import { BfSaleBanner } from "@/components/BfSaleBanner";
 import "./globals.css";
 
 const inter = localFont({
@@ -123,6 +124,7 @@ export default function RootLayout({
         <SkipLink />
         <ErrorBoundary>
           <Providers>
+            <BfSaleBanner />
             <ScrollProgress />
             {children}
             <ScrollToTop />

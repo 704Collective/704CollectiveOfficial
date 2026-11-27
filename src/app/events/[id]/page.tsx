@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useAuth } from '@/hooks/useAuth';
 import { SOCIAL_TIER } from '@/lib/pricing';
+import { BF_SALE, isBfSaleActive } from '@/lib/bfWindow';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
@@ -96,6 +97,8 @@ export default function EventDetail() {
   const [publicRsvpError, setPublicRsvpError] = useState('');
   const [publicRsvpState, setPublicRsvpState] = useState<'idle' | 'success'>('idle');
   const [publicRsvpFull, setPublicRsvpFull] = useState(false);
+  const [bfSaleActive, setBfSaleActive] = useState(false);
+  useEffect(() => { setBfSaleActive(isBfSaleActive()); }, []);
   const [publicRsvpToken, setPublicRsvpToken] = useState<string | null>(null);
 
   // Item 7 - signed-out repeat-buyer email gate (paid public_ticketed only).
@@ -626,7 +629,7 @@ export default function EventDetail() {
     return (
       <>
         <Nav />
-        <div style={{ paddingTop: '64px', minHeight: '100vh', backgroundColor: '#000' }}>
+        <div style={{ paddingTop: 'calc(64px + var(--banner-height, 0px))', minHeight: '100vh', backgroundColor: '#000' }}>
           <div style={{ maxWidth: '960px', margin: '0 auto', padding: '48px 24px' }}>
             <div style={{ height: '14px', width: '80px', backgroundColor: '#1A1A1A', borderRadius: '4px', marginBottom: '24px' }} />
             <div style={{ height: '42px', width: '50%', backgroundColor: '#1A1A1A', borderRadius: '8px', marginBottom: '14px', animation: 'pulse 2s infinite' }} />
@@ -810,7 +813,7 @@ export default function EventDetail() {
                 Join 704 Collective
               </Link>
               <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', textAlign: 'center', marginTop: '14px' }}>
-                Membership starts at {SOCIAL_TIER.monthlyPriceShort}. Cancel anytime.
+                Membership starts at {bfSaleActive ? `$${BF_SALE.price}/mo for ${BF_SALE.months} months` : SOCIAL_TIER.monthlyPriceShort}. Cancel anytime.
               </p>
             </div>
           ) : publicRsvpState === 'success' ? (
@@ -1056,7 +1059,7 @@ export default function EventDetail() {
         <button onClick={handlePurchaseTicket} disabled={isActionLoading} style={primaryBtn}>{isActionLoading ? <><Loader2 style={{ width: '16px', height: '16px', animation: 'spin 1s linear infinite' }} /> Redirecting...</> : 'Purchase Ticket'}</button>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '16px 0' }}><div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.06)' }} /><span style={{ fontSize: '0.625rem', color: 'rgba(255,255,255,0.2)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>or</span><div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.06)' }} /></div>
         <p style={{ fontSize: '0.8125rem', color: 'rgba(255,255,255,0.35)', marginBottom: '10px' }}>Get unlimited access to all events.</p>
-        <Link href="/social" style={{ ...linkBtn, color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.1)' }}>Join 704 Social - {SOCIAL_TIER.monthlyPriceShort}</Link>
+        <Link href="/social" style={{ ...linkBtn, color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.1)' }}>Join 704 Social - {bfSaleActive ? `$${BF_SALE.price}/mo for ${BF_SALE.months} months` : SOCIAL_TIER.monthlyPriceShort}</Link>
       </div>
     );
   };
@@ -1105,7 +1108,7 @@ export default function EventDetail() {
   return (
     <>
       <Nav />
-      <div style={{ paddingTop: '64px', minHeight: '100vh', backgroundColor: '#000' }}>
+      <div style={{ paddingTop: 'calc(64px + var(--banner-height, 0px))', minHeight: '100vh', backgroundColor: '#000' }}>
         <MarketingPageRoot>
         <SEOJsonLd type="event" name={event.title} description={event.description || undefined} startDate={event.start_time} endDate={event.end_time} locationName={event.location_name || undefined} locationAddress={event.location_address || undefined} ticketPrice={event.ticket_price ?? undefined} imageUrl={event.image_url || undefined} eventUrl={`https://704collective.com/events/${event.id}`} />
 

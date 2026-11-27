@@ -5,6 +5,8 @@ import { Footer } from "@/components/Footer";
 import Link from "next/link";
 import { HERO_BLUR_DATA_URL } from "@/lib/heroBlur";
 import { SOCIAL_TIER, BUSINESS_TIER } from "@/lib/pricing";
+import { BF_SALE } from "@/lib/bfWindow";
+import { BfSaleGate } from "@/components/BfSaleBanner";
 import { getFeaturedPartnerLogos } from "@/lib/partnerFeatured";
 import { FeaturedPartnersCarousel } from "@/components/partners/FeaturedPartnersCarousel";
 import {
@@ -907,24 +909,66 @@ export default async function Home() {
                     </p>
 
                     <div style={{ marginBottom: "20px" }}>
-                      <span
-                        style={{
-                          fontSize: "2.25rem",
-                          fontWeight: 700,
-                          color: "#FFFFFF",
-                        }}
-                      >
-                        {SOCIAL_TIER.monthlyPrice}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: "1rem",
-                          color: "rgba(255, 255, 255, 0.4)",
-                        }}
-                      >
-                        {" "}
-                        / month
-                      </span>
+                      <BfSaleGate
+                        whenOff={
+                          <>
+                            <span
+                              style={{
+                                fontSize: "2.25rem",
+                                fontWeight: 700,
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              {SOCIAL_TIER.monthlyPrice}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "1rem",
+                                color: "rgba(255, 255, 255, 0.4)",
+                              }}
+                            >
+                              {" "}
+                              / month
+                            </span>
+                          </>
+                        }
+                        whenOn={
+                          <>
+                            <span
+                              style={{
+                                fontSize: "1.25rem",
+                                fontWeight: 700,
+                                color: "rgba(255,255,255,0.45)",
+                                textDecoration: "line-through",
+                                marginRight: "8px",
+                              }}
+                            >
+                              {SOCIAL_TIER.monthlyPrice}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "2.25rem",
+                                fontWeight: 700,
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              ${BF_SALE.price}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "1rem",
+                                color: "rgba(255, 255, 255, 0.4)",
+                              }}
+                            >
+                              {" "}
+                              / month
+                            </span>
+                            <p style={{ fontSize: "0.8125rem", color: "#C6A664", margin: "8px 0 0" }}>
+                              first {BF_SALE.months} months, then ${BF_SALE.thenPrice}/mo
+                            </p>
+                          </>
+                        }
+                      />
                     </div>
 
                     <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -1305,7 +1349,12 @@ export default async function Home() {
                 },
                 {
                   q: "How much does it cost?",
-                  a: `704 Social is ${SOCIAL_TIER.monthlyPriceFull}. 704 Business is ${BUSINESS_TIER.monthlyPriceFull}. No contracts, cancel anytime.`,
+                  a: (
+                    <BfSaleGate
+                      whenOff={`704 Social is ${SOCIAL_TIER.monthlyPriceFull}. 704 Business is ${BUSINESS_TIER.monthlyPriceFull}. No contracts, cancel anytime.`}
+                      whenOn={`704 Social is $${BF_SALE.price}/month for your first ${BF_SALE.months} months (then $${BF_SALE.thenPrice}/month) through Monday, Nov 30. 704 Business is ${BUSINESS_TIER.monthlyPriceFull}. No contracts, cancel anytime.`}
+                    />
+                  ),
                 },
                 {
                   q: "Do I have to attend every event?",
@@ -1424,7 +1473,10 @@ export default async function Home() {
                   margin: "0 auto",
                 }}
               >
-                {SOCIAL_TIER.monthlyPriceFull}. 10 curated events. Charlotte&apos;s most intentional young professional community.
+                <BfSaleGate
+                  whenOff={<>{SOCIAL_TIER.monthlyPriceFull}. 10 curated events. Charlotte&apos;s most intentional young professional community.</>}
+                  whenOn={<>${BF_SALE.price}/month for your first {BF_SALE.months} months. Black Friday only. 10 curated events. Charlotte&apos;s most intentional young professional community.</>}
+                />
               </p>
             </FadeUp>
 

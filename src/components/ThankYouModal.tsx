@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SOCIAL_TIER } from '@/lib/pricing';
+import { BF_SALE, isBfSaleActive } from '@/lib/bfWindow';
 
 type ThankYouType = 'new_member' | 'member' | 'guest';
 
@@ -55,6 +56,9 @@ function downloadIcs(title: string, startTime: string, endTime: string, location
 
 export function ThankYouModal({ open, onOpenChange, type, event, extra }: ThankYouModalProps) {
   const router = useRouter();
+  const [bfSaleActive, setBfSaleActive] = useState(false);
+  useEffect(() => { setBfSaleActive(isBfSaleActive()); }, []);
+  const guestCta = bfSaleActive ? `Become a Member - $${BF_SALE.price}/mo` : SOCIAL_TIER.ctaLabelLong;
 
   useEffect(() => {
     if (!open) return;
@@ -155,7 +159,7 @@ export function ThankYouModal({ open, onOpenChange, type, event, extra }: ThankY
           </>}
           {type === 'guest' && <>
             <button onClick={() => nav('/events')} style={btn(true)}>Browse More Events</button>
-            <button onClick={() => nav('/social')} style={btn(false)}>{SOCIAL_TIER.ctaLabelLong}</button>
+            <button onClick={() => nav('/social')} style={btn(false)}>{guestCta}</button>
             <button onClick={() => onOpenChange(false)} style={{ ...btn(false), border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: '0.8125rem' }}>Done</button>
           </>}
         </div>

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { SOCIAL_TIER, FLASH_SALE } from '@/lib/pricing';
+import { BF_SALE, isBfSaleActive } from '@/lib/bfWindow';
 import Nav from '@/components/Nav';
 import { Footer } from '@/components/Footer';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -57,7 +58,7 @@ const communityPillars = [
   },
 ];
 
-const rightForYou = [
+const rightForYouBase = [
   'Are new to Charlotte and don\'t have a solid friend group yet',
   'Have friends but need things to actually do together',
   'Are tired of surface-level bar conversations that go nowhere',
@@ -65,7 +66,6 @@ const rightForYou = [
   'Tried the free 600-person meetups and felt overwhelmed',
   'Want real friends, not LinkedIn connections',
   'Need variety more than just bars on a Friday night - coffee meetups, game nights, workouts, adventures',
-  `Most events in Charlotte cost $15-25. We're doing 10+ for ${SOCIAL_TIER.monthlyPrice}`,
 ];
 
 const valueItems = [
@@ -90,9 +90,18 @@ export default function SocialPage() {
   const { isActiveMember } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [flashSaleActive, setFlashSaleActive] = useState(false);
+  const [bfSaleActive, setBfSaleActive] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => { setFlashSaleActive(FLASH_SALE.isActive()); }, []);
+  useEffect(() => { setBfSaleActive(isBfSaleActive()); }, []);
+
+  const rightForYou = [
+    ...rightForYouBase,
+    bfSaleActive
+      ? `Most events in Charlotte cost $15-25. We're doing 10+ for $${BF_SALE.price} this week.`
+      : `Most events in Charlotte cost $15-25. We're doing 10+ for ${SOCIAL_TIER.monthlyPrice}`,
+  ];
 
   return (
     <>
@@ -739,7 +748,16 @@ export default function SocialPage() {
                   704 Social
                 </h3>
                 <div style={{ marginBottom: '4px', marginTop: '8px' }}>
-                  {flashSaleActive ? (
+                  {bfSaleActive ? (
+                    <>
+                      <span style={{ textDecoration: 'line-through', opacity: 0.5, fontSize: '2rem', marginRight: '0.4rem', fontWeight: 700, color: '#C6A664' }}>
+                        {SOCIAL_TIER.monthlyPrice}
+                      </span>
+                      <span style={{ fontSize: '2.75rem', fontWeight: 700, color: '#C6A664' }}>
+                        ${BF_SALE.price}
+                      </span>
+                    </>
+                  ) : flashSaleActive ? (
                     <>
                       <span style={{ textDecoration: 'line-through', opacity: 0.5, fontSize: '2rem', marginRight: '0.4rem', fontWeight: 700, color: '#C6A664' }}>
                         {SOCIAL_TIER.monthlyPrice}
@@ -757,12 +775,20 @@ export default function SocialPage() {
                     / month
                   </span>
                 </div>
-                {flashSaleActive && (
+                {bfSaleActive ? (
+                  <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.45)', margin: '-2px 0 4px', fontStyle: 'italic' }}>
+                    first {BF_SALE.months} months
+                  </p>
+                ) : flashSaleActive && (
                   <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.45)', margin: '-2px 0 4px', fontStyle: 'italic' }}>
                     first month
                   </p>
                 )}
-                {flashSaleActive ? (
+                {bfSaleActive ? (
+                  <p style={{ fontSize: '0.75rem', color: '#C6A664', marginBottom: '4px', lineHeight: 1.5 }}>
+                    Then ${BF_SALE.thenPrice}/mo after. Ends Monday Nov 30.
+                  </p>
+                ) : flashSaleActive ? (
                   <p style={{ fontSize: '0.75rem', color: '#C6A664', marginBottom: '4px', lineHeight: 1.5 }}>
                     Use code <strong style={{ color: '#FFFFFF' }}>{FLASH_SALE.promoCode}</strong> at checkout. Then $49/mo after. Ends May 14.
                   </p>

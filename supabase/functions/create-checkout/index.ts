@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { bfCouponId, isBfSaleActive } from "../_shared/bfSale.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -272,8 +273,15 @@ serve(async (req) => {
       },
     };
 
+    // Ambassador price wins, then a typed promo, then the Black Friday coupon.
+    const bfCoupon = bfCouponId();
+    const applyBfCoupon = !resolvedPromoId && !validatedAmbassadorId && isBfSaleActive() && bfCoupon.length > 0;
+
     if (resolvedPromoId) {
       sessionParams.discounts = [{ promotion_code: resolvedPromoId }];
+    } else if (applyBfCoupon) {
+      sessionParams.discounts = [{ coupon: bfCoupon }];
+      sessionParams.metadata = { ...sessionParams.metadata, bf26: "1" };
     }
 
     const session = await stripe.checkout.sessions.create(sessionParams);
