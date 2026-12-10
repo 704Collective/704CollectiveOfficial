@@ -20,3 +20,11 @@ export function hubOgImage(cats: readonly Cat[], listings: readonly Listing[]): 
   }
   return DEFAULT_OG_IMAGE;
 }
+
+/**
+ * Share image for a listing page: its first photo, or the site default when it has none.
+ * og:image and twitter:image both take this one value so the two can never disagree.
+ */
+export function listingShareImage(listing: Pick<NetworkListing, 'photo_urls'>): string {
+  return listing.photo_urls?.[0]?.trim() || DEFAULT_OG_IMAGE;
+}

@@ -8,6 +8,7 @@ import { HubNav } from '@/components/network/HubNav';
 import { HubFooter } from '@/components/network/HubSections';
 import { hubPagesLive } from '@/lib/network/flags';
 import { HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
+import { listingShareImage } from '@/lib/network/hubOgImage';
 import { getListingBySlug } from '@/lib/network/queries';
 
 export const revalidate = 60;
@@ -22,10 +23,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!l) return { robots: { index: false, follow: false } };
   const title = `${l.company_name} — ${HUB_COPY[hub].name} · vetted by 704`;
   const description = l.hook ?? l.description?.slice(0, 160) ?? `${l.company_name} passed the 704 Review.`;
+  // One image for both cards. Without a page-level twitter object the root layout's applies,
+  // which shares the listing with the site image and the site title instead of its own.
+  const image = listingShareImage(l);
   return {
     title, description,
     alternates: { canonical: `${SITE}/${hub}/${slug}` },
-    openGraph: { title, description, url: `${SITE}/${hub}/${slug}`, siteName: '704 Collective', type: 'website', ...(l.photo_urls?.[0] ? { images: [{ url: l.photo_urls[0] }] } : {}) },
+    openGraph: { title, description, url: `${SITE}/${hub}/${slug}`, siteName: '704 Collective', type: 'website', images: [{ url: image }] },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
   };
 }
 

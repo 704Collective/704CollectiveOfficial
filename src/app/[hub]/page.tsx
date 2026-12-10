@@ -7,6 +7,7 @@ import { BattleCry, CategoryRibbon, EventTeaser, FromTheHub, GetListedCta, HubFa
 import { hubPagesLive } from '@/lib/network/flags';
 import { HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
 import { hubOgImage } from '@/lib/network/hubOgImage';
+import { categoriesWithLiveSeat } from '@/lib/network/hubRoom';
 import { getHubCategories, getHubListings, getHubPosts, getNextEvent } from '@/lib/network/queries';
 
 export const revalidate = 60;
@@ -38,7 +39,9 @@ export default async function HubPage({ params }: Props) {
 
   const copy = HUB_COPY[hub];
   const [cats, listings, posts, event] = await Promise.all([getHubCategories(hub), getHubListings(hub), getHubPosts(hub), getNextEvent()]);
-  const ribbon = cats.length ? cats.map((c) => c.label) : copy.ribbonFallback;
+  // Only categories a live seat holds are named on the page; an open category is not advertised.
+  const heldCats = categoriesWithLiveSeat(cats, listings);
+  const ribbon = heldCats.length ? heldCats.map((c) => c.label) : copy.ribbonFallback;
 
   const itemList = {
     '@context': 'https://schema.org',

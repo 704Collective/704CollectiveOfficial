@@ -94,25 +94,15 @@ export function VettedCard({ listing, cats }: { listing: NetworkListing; cats: N
   );
 }
 
-export function OpenSeatCard({ category, index }: { category: NetworkCategory; index: number }) {
-  return (
-    <article className="nw-open-seat" data-card="open-seat">
-      <span className="nw-serif nw-seat-num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-      <span className="nw-card-cat">{category.label}</span>
-      <h3 className="nw-serif nw-card-title">This seat is open — own the category.</h3>
-      <p className="nw-card-hook">One vetted business holds {category.label.toLowerCase()} on this hub. Right now, nobody does.</p>
-      <div className="nw-card-actions">
-        <Link href="/get-listed" className="nw-btn primary">Claim this seat</Link>
-      </div>
-    </article>
-  );
-}
-
 /* ── the room + vetted grid ───────────────────────────────────────────────── */
+/**
+ * One card per live seat, and nothing else. A category nobody holds is never shown publicly:
+ * `cats` is only used to label the seats that exist, so an open category renders no card,
+ * and a hub with no live seat renders no room at all.
+ */
 export function TheRoom({ cats, listings }: { cats: NetworkCategory[]; listings: NetworkListing[] }) {
   const seats = listings.filter((l) => l.kind === 'seat');
-  const seatCategoryIds = new Set(seats.map((s) => s.category_id));
-  const openCats = cats.filter((c) => !seatCategoryIds.has(c.id));
+  if (seats.length === 0) return null;
   return (
     <section className="nw-section" data-section="room">
       <div className="nw-wrap">
@@ -121,7 +111,6 @@ export function TheRoom({ cats, listings }: { cats: NetworkCategory[]; listings:
         <p className="nw-lede">Exclusive seats are the businesses we would send our own members to first.</p>
         <div className="nw-grid seats" style={{ marginTop: 32 }}>
           {seats.map((l, i) => <SeatCard key={l.id} listing={l} index={i} cats={cats} />)}
-          {openCats.map((c, i) => <OpenSeatCard key={c.id} category={c} index={seats.length + i} />)}
         </div>
       </div>
     </section>
@@ -131,8 +120,10 @@ export function TheRoom({ cats, listings }: { cats: NetworkCategory[]; listings:
 export function VettedGrid({ cats, listings }: { cats: NetworkCategory[]; listings: NetworkListing[] }) {
   const spots = listings.filter((l) => l.kind === 'spotlight');
   if (spots.length === 0) return null;
+  // Sits directly under the room, so it drops its top padding, unless there is no room above it.
+  const underRoom = listings.some((l) => l.kind === 'seat');
   return (
-    <section className="nw-section" style={{ paddingTop: 0 }} data-section="vetted-grid">
+    <section className="nw-section" style={underRoom ? { paddingTop: 0 } : undefined} data-section="vetted-grid">
       <div className="nw-wrap">
         <span className="nw-eyebrow">Vetted</span>
         <h2 className="nw-serif nw-h2">Also passed the review.</h2>

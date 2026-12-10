@@ -94,9 +94,6 @@
 .nw-btn.ghost { background: transparent; color: var(--nw-ink); }
 .nw-btn.light { background: #fff; color: var(--nw-ink); border-color: #fff; }
 .nw-btn.outline-light { background: transparent; color: #fff; border-color: rgba(255,255,255,0.6); }
-.nw-open-seat { border: 2px dashed var(--nw-soft); border-radius: 18px; padding: 28px 24px; display: flex; flex-direction: column; gap: 10px; background: color-mix(in srgb, var(--nw-soft) 12%, #fff); min-height: 300px; justify-content: center; }
-.nw-open-seat .nw-seat-num { position: static; font-size: 64px; color: var(--nw-soft); }
-
 /* bands */
 .nw-battle { background: var(--nw-accent); color: #fff; }
 .nw-battle-in { padding: 64px 0; }

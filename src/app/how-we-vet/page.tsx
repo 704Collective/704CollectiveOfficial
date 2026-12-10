@@ -5,6 +5,7 @@ import { NetworkShell } from '@/components/network/NetworkShell';
 import { HubNav } from '@/components/network/HubNav';
 import { HubFooter } from '@/components/network/HubSections';
 import { hubPagesLive } from '@/lib/network/flags';
+import { DEFAULT_OG_IMAGE } from '@/lib/siteMetadata';
 
 export const revalidate = 60;
 const SITE = 'https://704collective.com';
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (!hubPagesLive()) return { robots: { index: false, follow: false } };
   const title = 'How we vet — the 704 Review';
   const description = 'Five pillars, 50 points, 40 to pass, re-verified quarterly. The full rubric behind every business on The Network.';
-  return { title, description, alternates: { canonical: `${SITE}/how-we-vet` }, openGraph: { title, description, url: `${SITE}/how-we-vet`, siteName: '704 Collective', type: 'website' } };
+  return { title, description, alternates: { canonical: `${SITE}/how-we-vet` }, openGraph: { title, description, url: `${SITE}/how-we-vet`, siteName: '704 Collective', type: 'website', images: [{ url: DEFAULT_OG_IMAGE }] } };
 }
 
 const PILLARS = [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OG_IMAGE } from '../siteMetadata';
-import { hubOgImage } from './hubOgImage';
+import { hubOgImage, listingShareImage } from './hubOgImage';
 
 const HUB_FILES = 'https://example.supabase.co/storage/v1/object/public/hub-files/listings';
 // Already in display order, the way getHubCategories returns them.
@@ -46,5 +46,17 @@ describe('hubOgImage', () => {
     const listings = [seat('cat-third', ['c']), seat('cat-first', ['a'])];
     hubOgImage(cats, listings);
     expect(listings.map((l) => l.category_id)).toEqual(['cat-third', 'cat-first']);
+  });
+});
+
+describe('listingShareImage', () => {
+  it("is the listing's first photo", () => {
+    expect(listingShareImage({ photo_urls: [`${HUB_FILES}/a/hero.jpg`, `${HUB_FILES}/a/second.jpg`] })).toBe(`${HUB_FILES}/a/hero.jpg`);
+  });
+
+  it('falls back to the site default when the listing has no photo', () => {
+    expect(listingShareImage({ photo_urls: null })).toBe(DEFAULT_OG_IMAGE);
+    expect(listingShareImage({ photo_urls: [] })).toBe(DEFAULT_OG_IMAGE);
+    expect(listingShareImage({ photo_urls: [' '] })).toBe(DEFAULT_OG_IMAGE);
   });
 });
