@@ -6,6 +6,7 @@ import { HubNav } from '@/components/network/HubNav';
 import { BattleCry, CategoryRibbon, EventTeaser, FromTheHub, GetListedCta, HubFaq, HubFooter, HubHero, Signature, TheRoom, VettedGrid, VettingBand } from '@/components/network/HubSections';
 import { hubPagesLive } from '@/lib/network/flags';
 import { HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
+import { hubOgImage } from '@/lib/network/hubOgImage';
 import { getHubCategories, getHubListings, getHubPosts, getNextEvent } from '@/lib/network/queries';
 
 export const revalidate = 60;
@@ -17,12 +18,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { hub } = await params;
   if (!hubPagesLive() || !isVisibleHub(hub)) return { robots: { index: false, follow: false } };
   const c = HUB_COPY[hub];
+  // A page-level openGraph/twitter object replaces the root layout's, including its image,
+  // so the image has to be set here or the hub shares with none.
+  const [cats, listings] = await Promise.all([getHubCategories(hub), getHubListings(hub)]);
+  const image = hubOgImage(cats, listings);
   return {
     title: c.metaTitle,
     description: c.metaDescription,
     alternates: { canonical: `${SITE}/${hub}` },
-    openGraph: { title: c.metaTitle, description: c.metaDescription, url: `${SITE}/${hub}`, siteName: '704 Collective', type: 'website' },
-    twitter: { card: 'summary_large_image', title: c.metaTitle, description: c.metaDescription },
+    openGraph: { title: c.metaTitle, description: c.metaDescription, url: `${SITE}/${hub}`, siteName: '704 Collective', type: 'website', images: [{ url: image }] },
+    twitter: { card: 'summary_large_image', title: c.metaTitle, description: c.metaDescription, images: [image] },
   };
 }
 

@@ -20,6 +20,18 @@
 .nw-serif { font-family: var(--nw-serif), Georgia, serif; font-weight: 500; letter-spacing: -0.01em; }
 .nw-wrap { max-width: var(--nw-max); margin: 0 auto; padding: 0 24px; }
 .nw-section { padding: 72px 0; }
+/* Side gutter. These blocks sit on a .nw-wrap but set their own padding shorthand further
+   down this file, which zeroes the wrap's 24px sides, so their text touched the screen edge
+   whenever the viewport was narrower than the block. Put the same 24px back, only below the
+   width where the block is no longer centred with at least 24px to spare (hero column is
+   880px, the rest are --nw-max), so the wide-screen layout does not move. The doubled class
+   outranks the single-class shorthands regardless of source order. */
+@media (max-width: 928px) {
+  .nw-wrap.nw-hero-in { padding-left: 24px; padding-right: 24px; }
+}
+@media (max-width: 1228px) {
+  .nw-wrap.nw-trust-in, .nw-wrap.nw-battle-in, .nw-wrap.nw-foot-in, .nw-wrap.nw-profile-head { padding-left: 24px; padding-right: 24px; }
+}
 .nw-eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; color: var(--nw-muted); }
 .nw-h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.05; margin: 10px 0 14px; }
 .nw-lede { font-size: 18px; color: var(--nw-muted); max-width: 640px; }

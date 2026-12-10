@@ -85,7 +85,7 @@ export default async function ListingProfilePage({ params }: Props) {
                 <div className="nw-side-card dark" data-block="holds-seat">
                   <span className="nw-eyebrow">Exclusive seat</span>
                   <h2 className="nw-serif" style={{ fontSize: 26, margin: '6px 0 8px' }}>Holds the exclusive seat</h2>
-                  <p className="nw-muted">The only {l.category?.label.toLowerCase() ?? 'business in its category'} on {copy.name}. No competitor can buy into this category while the seat is held.</p>
+                  <p className="nw-muted">The only {l.category?.label ?? 'business in its category'} on {copy.name}. No competitor can buy into this category while the seat is held.</p>
                 </div>
               </>
             ) : (
