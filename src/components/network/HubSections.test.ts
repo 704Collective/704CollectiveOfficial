@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NetworkCategory, NetworkListing } from '@/lib/network/queries';
-import { TheRoom, VettedGrid } from './HubSections';
+import { MembershipInvite, TheRoom, VettedGrid } from './HubSections';
 
 const cat = (id: string, label: string, sort_order: number): NetworkCategory => ({ id, hub: 'nest', slug: id, label, sort_order });
 const listing = (kind: 'seat' | 'spotlight', category_id: string, company_name: string): NetworkListing => ({
@@ -44,6 +44,20 @@ describe('TheRoom', () => {
   it('renders nothing at all when the hub has no live seat', () => {
     expect(room([])).toBe('');
     expect(room([listing('spotlight', REAL_ESTATE.id, 'Spotlight Realty')])).toBe('');
+  });
+});
+
+describe('MembershipInvite', () => {
+  const html = renderToStaticMarkup(createElement(MembershipInvite));
+
+  it('invites a business to apply for membership', () => {
+    expect(html).toContain('Want to be in the room?');
+    expect(html).toContain('704 business membership is by application. Every business on this page was vetted before it was listed.');
+    expect(html).toContain('<a class="nw-btn light" href="/apply/business">Apply for business membership</a>');
+  });
+
+  it('carries no seat, category or pricing pitch', () => {
+    expect(html).not.toMatch(/seat|categor|exclusive|pric|\$|rate locked|\/get-listed/i);
   });
 });
 

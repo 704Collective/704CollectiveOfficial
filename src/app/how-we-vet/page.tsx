@@ -5,6 +5,7 @@ import { NetworkShell } from '@/components/network/NetworkShell';
 import { HubNav } from '@/components/network/HubNav';
 import { HubFooter } from '@/components/network/HubSections';
 import { hubPagesLive } from '@/lib/network/flags';
+import { BUSINESS_APPLICATION_PATH } from '@/lib/network/hubs';
 import { DEFAULT_OG_IMAGE } from '@/lib/siteMetadata';
 
 export const revalidate = 60;
@@ -73,9 +74,9 @@ export default function HowWeVetPage() {
           <div className="nw-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
             <div>
               <span className="nw-eyebrow">Think you clear the bar?</span>
-              <h2 className="nw-serif nw-h2" style={{ marginBottom: 0 }}>Apply for a seat.</h2>
+              <h2 className="nw-serif nw-h2" style={{ marginBottom: 0 }}>Apply for business membership.</h2>
             </div>
-            <Link href="/get-listed" className="nw-btn primary">Get listed</Link>
+            <Link href={BUSINESS_APPLICATION_PATH} className="nw-btn primary">Apply</Link>
           </div>
         </section>
       </main>

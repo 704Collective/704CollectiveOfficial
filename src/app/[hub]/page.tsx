@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import JsonLd from '@/components/JsonLd';
 import { NetworkShell } from '@/components/network/NetworkShell';
 import { HubNav } from '@/components/network/HubNav';
-import { BattleCry, CategoryRibbon, EventTeaser, FromTheHub, GetListedCta, HubFaq, HubFooter, HubHero, Signature, TheRoom, VettedGrid, VettingBand } from '@/components/network/HubSections';
+import { BattleCry, CategoryRibbon, EventTeaser, FromTheHub, HubFaq, HubFooter, HubHero, MembershipInvite, Signature, TheRoom, VettedGrid, VettingBand } from '@/components/network/HubSections';
 import { hubPagesLive } from '@/lib/network/flags';
 import { HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
 import { hubOgImage } from '@/lib/network/hubOgImage';
@@ -69,7 +69,7 @@ export default async function HubPage({ params }: Props) {
         <VettedGrid cats={cats} listings={listings} />
         <BattleCry text={copy.battleCry} />
         <Signature sig={copy.signature} />
-        <GetListedCta hubName={copy.name} />
+        <MembershipInvite />
         <FromTheHub posts={posts} hubName={copy.name} />
         <HubFaq faqs={copy.faqs} />
         <EventTeaser event={event} />

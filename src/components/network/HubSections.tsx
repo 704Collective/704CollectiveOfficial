@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { DISCLOSURE_LINE, LISTING_PRICE_LINE, type HubCopy, type SignatureSection } from '@/lib/network/hubs';
+import { BUSINESS_APPLICATION_PATH, DISCLOSURE_LINE, type HubCopy, type SignatureSection } from '@/lib/network/hubs';
 import type { HubBlogPost, HubEvent, NetworkCategory, NetworkListing } from '@/lib/network/queries';
 import { postPath } from '@/lib/network/guides';
 
@@ -194,21 +194,20 @@ export function Signature({ sig }: { sig: SignatureSection }) {
   );
 }
 
-/* ── get listed CTA ───────────────────────────────────────────────────────── */
-export function GetListedCta({ hubName }: { hubName: string }) {
+/* ── membership invite ────────────────────────────────────────────────────── */
+/** A plain invite to apply for business membership. No seat, category or pricing pitch here. */
+export function MembershipInvite() {
   return (
-    <section className="nw-section" data-section="get-listed-cta">
+    <section className="nw-section" data-section="membership-invite">
       <div className="nw-wrap">
         <div className="nw-cta-card">
           <div>
             <span className="nw-eyebrow">Get listed</span>
-            <h2 className="nw-serif">Own your category on {hubName}.</h2>
-            <p className="nw-muted">One exclusive seat per category. Pass the 704 Review, hold the seat, and every intro from this page comes to you.</p>
+            <h2 className="nw-serif">Want to be in the room?</h2>
+            <p className="nw-muted">704 business membership is by application. Every business on this page was vetted before it was listed.</p>
           </div>
           <div>
-            <div className="nw-serif nw-cta-price">{LISTING_PRICE_LINE}</div>
-            <p className="nw-cta-note">Rate locked for 12 months. Pricing increases as hubs fill.</p>
-            <Link href="/get-listed" className="nw-btn light" style={{ marginTop: 16 }}>Apply for a seat</Link>
+            <Link href={BUSINESS_APPLICATION_PATH} className="nw-btn light">Apply for business membership</Link>
           </div>
         </div>
       </div>

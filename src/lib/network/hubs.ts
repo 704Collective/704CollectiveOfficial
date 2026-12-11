@@ -192,4 +192,5 @@ function hiddenHub(slug: HubSlug, name: string): HubCopy {
 export const DISCLOSURE_LINE =
   'Listings are paid placements that passed the 704 Review; exclusive seats are held by members.';
 
-export const LISTING_PRICE_LINE = 'from $150/month';
+/** Where the hub pages send a business that wants in: the 704 Business membership application. */
+export const BUSINESS_APPLICATION_PATH = '/apply/business';

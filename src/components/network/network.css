@@ -136,8 +136,6 @@
 /* CTA card */
 .nw-cta-card { background: var(--nw-dark); color: #fff; border-radius: 24px; padding: 48px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; align-items: center; }
 .nw-cta-card h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.04; margin: 8px 0 12px; }
-.nw-cta-price { font-size: 44px; }
-.nw-cta-note { color: #B8B5AD; font-size: 14px; margin-top: 6px; }
 @media (max-width: 800px) { .nw-cta-card { grid-template-columns: 1fr; padding: 32px 24px; } }
 
 /* from the hub */

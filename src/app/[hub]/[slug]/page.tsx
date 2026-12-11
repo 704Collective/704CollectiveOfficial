@@ -7,7 +7,7 @@ import { NetworkShell } from '@/components/network/NetworkShell';
 import { HubNav } from '@/components/network/HubNav';
 import { HubFooter } from '@/components/network/HubSections';
 import { hubPagesLive } from '@/lib/network/flags';
-import { HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
+import { BUSINESS_APPLICATION_PATH, HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
 import { listingShareImage } from '@/lib/network/hubOgImage';
 import { getListingBySlug } from '@/lib/network/queries';
 
@@ -96,9 +96,8 @@ export default async function ListingProfilePage({ params }: Props) {
             ) : (
               <div className="nw-side-card dashed" data-block="film-nudge">
                 <span className="nw-eyebrow">Want the film treatment?</span>
-                <h2 className="nw-serif" style={{ fontSize: 24, margin: '6px 0 8px' }}>Exclusive seats get the film, the seat number and the first intro.</h2>
-                <p className="nw-muted">Members who hold a seat get a short film on their profile and own their category on the hub.</p>
-                <Link href="/get-listed" className="nw-btn ghost" style={{ marginTop: 12 }}>Ask about a seat</Link>
+                <p className="nw-muted" style={{ marginTop: 6 }}>Business members get a short film on their profile and a place on the hub.</p>
+                <Link href={BUSINESS_APPLICATION_PATH} className="nw-btn ghost" style={{ marginTop: 12 }}>Ask about membership</Link>
               </div>
             )}
           </div>
