@@ -12,6 +12,33 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarketingPageRoot } from '@/components/MarketingPageRoot';
 import { trackPurchase } from '@/components/MetaPixel';
+import { PROMO_LANDING_KEY, isBlindersLanding, isRecentBlindersLanding } from '@/lib/promoPages/blinders';
+
+/** Shown once to people who joined from the /blinders market page. */
+function BlindersWelcomeCard() {
+  return (
+    <div
+      data-testid="blinders-welcome-card"
+      style={{
+        backgroundColor: '#111111',
+        border: '1px solid #C6A664',
+        borderRadius: '16px',
+        padding: '24px 20px',
+        textAlign: 'center',
+      }}
+    >
+      <p style={{ fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.16em', color: '#C6A664', margin: '0 0 10px' }}>
+        YOUR WELCOME SCREEN
+      </p>
+      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, lineHeight: 1.2, color: '#FFFFFF', margin: '0 0 10px', textWrap: 'balance' }}>
+        You&apos;re in. First drink&apos;s on us.
+      </h2>
+      <p style={{ fontSize: '0.9375rem', lineHeight: 1.55, color: 'rgba(255,255,255,0.75)', margin: 0 }}>
+        Show this screen to Adam, Timi, or Gabbi at the market and they&apos;ll get you a drink coupon.
+      </p>
+    </div>
+  );
+}
 
 export default function PaymentSuccessPage() {
   return (
@@ -32,6 +59,21 @@ function PaymentSuccess() {
   const sessionId = searchParams.get('session_id');
   const eventId = searchParams.get('event_id');
   const isTicketPurchase = !!eventId;
+  const [showBlindersWelcome, setShowBlindersWelcome] = useState(false);
+
+  // Membership confirmations only. The /blinders marker is read once and then
+  // cleared, so a reload (or anyone who never saw that page) gets no card.
+  useEffect(() => {
+    if (!sessionId || eventId) return;
+    try {
+      const raw = window.localStorage.getItem(PROMO_LANDING_KEY);
+      if (!isBlindersLanding(raw)) return;
+      if (isRecentBlindersLanding(raw)) setShowBlindersWelcome(true);
+      window.localStorage.removeItem(PROMO_LANDING_KEY);
+    } catch {
+      // Storage unavailable: no card, nothing else changes.
+    }
+  }, [sessionId, eventId]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -142,6 +184,8 @@ function PaymentSuccess() {
       <main id="main-content" className="w-full py-20">
         <MarketingPageRoot>
         <div className="max-w-md mx-auto text-center space-y-8" style={{ margin: '0 auto', padding: '0 24px' }}>
+          {showBlindersWelcome && !isTicketPurchase && <BlindersWelcomeCard />}
+
           <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center mx-auto">
             <Check className="w-10 h-10 text-green-500" />
           </div>
