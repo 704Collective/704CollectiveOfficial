@@ -2,7 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NetworkCategory, NetworkListing } from '@/lib/network/queries';
-import { MembershipInvite, TheRoom, VettedGrid } from './HubSections';
+import { HubNav } from './HubNav';
+import { HubFooter, MembershipInvite, TheRoom, VettedGrid } from './HubSections';
 
 const cat = (id: string, label: string, sort_order: number): NetworkCategory => ({ id, hub: 'nest', slug: id, label, sort_order });
 const listing = (kind: 'seat' | 'spotlight', category_id: string, company_name: string): NetworkListing => ({
@@ -51,6 +52,8 @@ describe('MembershipInvite', () => {
   const html = renderToStaticMarkup(createElement(MembershipInvite));
 
   it('invites a business to apply for membership', () => {
+    expect(html).toContain('<span class="nw-eyebrow">Business membership</span>');
+    expect(html).not.toMatch(/get listed/i);
     expect(html).toContain('Want to be in the room?');
     expect(html).toContain('704 business membership is by application. Every business on this page was vetted before it was listed.');
     expect(html).toContain('<a class="nw-btn light" href="/apply/business">Apply for business membership</a>');
@@ -58,6 +61,23 @@ describe('MembershipInvite', () => {
 
   it('carries no seat, category or pricing pitch', () => {
     expect(html).not.toMatch(/seat|categor|exclusive|pric|\$|rate locked|\/get-listed/i);
+  });
+});
+
+describe('hub nav and footer', () => {
+  const nav = renderToStaticMarkup(createElement(HubNav, { current: 'nest' }));
+  const footer = renderToStaticMarkup(createElement(HubFooter));
+
+  it('link "Apply" straight to the business membership application', () => {
+    expect(nav).toContain('<a href="/apply/business">Apply</a>');
+    expect(footer).toContain('<a href="/apply/business">Apply</a>');
+  });
+
+  it('no longer mention or link to /get-listed', () => {
+    for (const html of [nav, footer]) {
+      expect(html).not.toMatch(/get listed/i);
+      expect(html).not.toContain('/get-listed');
+    }
   });
 });
 

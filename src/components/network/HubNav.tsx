@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { HUB_COPY, VISIBLE_HUBS, type HubSlug } from '@/lib/network/hubs';
+import { BUSINESS_APPLICATION_PATH, HUB_COPY, VISIBLE_HUBS, type HubSlug } from '@/lib/network/hubs';
 
-export function HubNav({ current }: { current?: HubSlug | 'get-listed' | 'how-we-vet' }) {
+export function HubNav({ current }: { current?: HubSlug | 'how-we-vet' }) {
   return (
     <header className="nw-nav">
       <div className="nw-wrap nw-nav-in">
@@ -15,7 +15,7 @@ export function HubNav({ current }: { current?: HubSlug | 'get-listed' | 'how-we
             </Link>
           ))}
           <Link href="/how-we-vet" aria-current={current === 'how-we-vet' ? 'page' : undefined}>How we vet</Link>
-          <Link href="/get-listed" aria-current={current === 'get-listed' ? 'page' : undefined}>Get listed</Link>
+          <Link href={BUSINESS_APPLICATION_PATH}>Apply</Link>
         </nav>
         <Link href="/join" className="nw-nav-cta">Join 704</Link>
       </div>

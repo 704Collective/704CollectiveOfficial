@@ -202,7 +202,7 @@ export function MembershipInvite() {
       <div className="nw-wrap">
         <div className="nw-cta-card">
           <div>
-            <span className="nw-eyebrow">Get listed</span>
+            <span className="nw-eyebrow">Business membership</span>
             <h2 className="nw-serif">Want to be in the room?</h2>
             <p className="nw-muted">704 business membership is by application. Every business on this page was vetted before it was listed.</p>
           </div>
@@ -289,7 +289,7 @@ export function HubFooter() {
         <div className="nw-serif" style={{ fontSize: 22 }}>This hub is part of The Network.</div>
         <nav className="nw-foot-links" aria-label="Network">
           <Link href="/reset">The Reset</Link><Link href="/nest">The Nest</Link><Link href="/foundry">The Foundry</Link><Link href="/experience">The Experience</Link>
-          <Link href="/how-we-vet">How we vet</Link><Link href="/get-listed">Get listed</Link><Link href="/">704 Collective</Link>
+          <Link href="/how-we-vet">How we vet</Link><Link href={BUSINESS_APPLICATION_PATH}>Apply</Link><Link href="/">704 Collective</Link>
         </nav>
         <p className="nw-disclosure">{DISCLOSURE_LINE}</p>
       </div>

@@ -109,7 +109,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${BASE_URL}/${h}/guides`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.6 },
     ]);
     const staticNetwork: MetadataRoute.Sitemap = [
-      { url: `${BASE_URL}/get-listed`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 },
       { url: `${BASE_URL}/how-we-vet`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.7 },
     ];
     let profiles: MetadataRoute.Sitemap = [];
