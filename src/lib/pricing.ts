@@ -18,9 +18,9 @@ export const SOCIAL_TIER = {
 } as const;
 
 export const BUSINESS_TIER = {
-  monthlyCents: 15000,
-  monthlyPrice: '$150',
-  monthlyPriceFull: '$150/month',
+  monthlyCents: 20000,
+  monthlyPrice: '$200',
+  monthlyPriceFull: '$200/month',
   productName: '704 Business Membership',
 } as const;
 

@@ -44,11 +44,12 @@ Rerun anytime with the single-invocation pattern above.
   - Social Membership  $49/mo   price_1TtgynRzSIH3EgWLX29sKSjP  (prod_UtTwv5D7ObQb81)
   - Social Ambassador  $35/mo   price_1Ttgz7RzSIH3EgWLKFzyJN2D
   - Business Membership $150/mo price_1UXTQpRzSIH3EgWLU11BBgzb  (prod_UtTx98QQ4DG4Ot)
+  - Business Membership $200/mo price_1Un8FpRzSIH3EgWLaFJZznbP  (same product; new approvals since 2026-12-15)
   - Business Membership $300/mo price_1TtgzMRzSIH3EgWLYMXxFB2N  (unused for new approvals)
   - Business Annual  $3600/yr   price_1TtgzsRzSIH3EgWLlRkVNjVh  (unused; monthly only)
 - Branch secrets set: STRIPE_SOCIAL_PRICE_ID, STRIPE_SOCIAL_PRODUCT_ID,
   STRIPE_AMBASSADOR_SOCIAL_PRICE_ID, STRIPE_BUSINESS_PRICE_ID
-  (price_1UXTQpRzSIH3EgWLU11BBgzb, $150/mo), STRIPE_BUSINESS_ANNUAL_PRICE_ID
+  (price_1Un8FpRzSIH3EgWLaFJZznbP, $200/mo), STRIPE_BUSINESS_ANNUAL_PRICE_ID
   (unused for new charges).
 - Feature flag: public.app_settings.business_referral_payouts_enabled = false.
   Referrals recorded while off stay $0 / payout_status disabled. No backfill.

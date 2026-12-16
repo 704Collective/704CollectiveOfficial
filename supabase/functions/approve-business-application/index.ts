@@ -212,7 +212,7 @@ serve(async (req) => {
       { headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` } }
     );
     const bPrice = await bPriceRes.json();
-    const businessPriceAmount: number = bPrice.unit_amount ?? 15000;
+    const businessPriceAmount: number = bPrice.unit_amount ?? 20000;
     console.log("[APPROVE] businessPriceAmount:", businessPriceAmount, "cents");
 
     // ── Step 8: Proration for existing social member ─────────────────────────
