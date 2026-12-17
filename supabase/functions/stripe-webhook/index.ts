@@ -11,6 +11,7 @@ import {
   invoiceProductId,
   invoiceSubscriptionId,
   isListingProduct,
+  isListingSubscription,
   subscriptionProductId,
 } from "../_shared/stripeProducts.ts";
 
@@ -709,6 +710,231 @@ async function voidPersonCredentials(
   }
 }
 
+// Membership guard.
+// One Stripe customer can briefly hold two membership subscriptions (an old
+// social plan and a new business plan). The four handlers below find the
+// member by customer, so without this guard an event for the plan that is not
+// the member's membership would rewrite or tear down the member.
+//
+// "Membership subscription" = any subscription on the customer that is not a
+// listing subscription (the existing product-aware wall in stripeProducts.ts).
+// "Live" = active, trialing or past_due.
+
+const LIVE_MEMBERSHIP_STATUSES = ["active", "trialing", "past_due"];
+const MEMBERSHIP_LOOKUP_TIMEOUT_MS = 8000;
+const IGNORED_EVENT_ACTIVITY_TYPE = "stripe_event_ignored";
+const NOT_LIVE_EVENT_DETAIL =
+  "this subscription is not live and the customer has another live membership subscription, so member state was not changed.";
+
+/**
+ * Ask Stripe for every live membership subscription on a customer. Throws when
+ * Stripe cannot answer (error or timeout): the caller must let that throw reach
+ * the main handler, which rolls back the processed marker and returns 500 so
+ * Stripe retries. Never guess, never fall through to a destructive write.
+ */
+async function listLiveMembershipSubscriptions(
+  stripe: Stripe,
+  stripeCustomerId: string,
+  source: string,
+): Promise<Stripe.Subscription[]> {
+  const live: Stripe.Subscription[] = [];
+  try {
+    let startingAfter: string | undefined;
+    for (;;) {
+      // No status filter: Stripe returns every subscription that is not canceled.
+      const page = await stripe.subscriptions.list(
+        {
+          customer: stripeCustomerId,
+          limit: 100,
+          ...(startingAfter ? { starting_after: startingAfter } : {}),
+        },
+        { timeout: MEMBERSHIP_LOOKUP_TIMEOUT_MS, maxNetworkRetries: 1 },
+      );
+      for (const sub of page.data) {
+        if (isListingSubscription(sub)) continue;
+        if (!LIVE_MEMBERSHIP_STATUSES.includes(sub.status)) continue;
+        live.push(sub);
+      }
+      if (!page.has_more || page.data.length === 0) break;
+      startingAfter = page.data[page.data.length - 1].id;
+    }
+  } catch (lookupErr) {
+    const msg = lookupErr instanceof Error ? lookupErr.message : String(lookupErr);
+    log("Membership lookup failed, event will be retried", { stripeCustomerId, source, error: msg });
+    throw new Error(`membership lookup failed (${source}): ${msg}`);
+  }
+  return live;
+}
+
+/**
+ * The member's governing membership among the live ones: the subscription
+ * profiles.subscription_id names when that one is live, otherwise the
+ * newest-created live membership. Null when nothing is live.
+ */
+function governingMembershipId(
+  live: Stripe.Subscription[],
+  pointer: string | null | undefined,
+): string | null {
+  if (live.length === 0) return null;
+  if (pointer && live.some((sub) => sub.id === pointer)) return pointer;
+  return [...live].sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0].id;
+}
+
+/**
+ * Journal an event the guard ignored: one contact_activity row (admin-only
+ * table) plus one log line. Best-effort and deduped by Stripe event id, so a
+ * retried event never writes a second row and a journal failure never fails
+ * the event.
+ */
+async function journalIgnoredEvent(
+  supabase: ReturnType<typeof createClient>,
+  entry: {
+    event: Stripe.Event;
+    reason: "other_live_membership" | "not_governing_membership" | "event_subscription_not_live";
+    detail: string;
+    stripeCustomerId: string;
+    profileId: string | null;
+    pointerBefore: string | null;
+    eventSubscriptionId: string | null;
+    keptSubscriptionId: string | null;
+    liveSubscriptionIds: string[];
+  },
+) {
+  const metadata = {
+    guard: "membership_guard",
+    stripe_event_id: entry.event.id,
+    event_type: entry.event.type,
+    reason: entry.reason,
+    stripe_customer_id: entry.stripeCustomerId,
+    event_subscription_id: entry.eventSubscriptionId,
+    kept_subscription_id: entry.keptSubscriptionId,
+    live_membership_subscription_ids: entry.liveSubscriptionIds,
+    profile_pointer_before: entry.pointerBefore,
+  };
+  log("Event ignored by membership guard", { ...metadata, profileId: entry.profileId });
+  try {
+    const { data: existing } = await supabase
+      .from("contact_activity")
+      .select("id")
+      .eq("activity_type", IGNORED_EVENT_ACTIVITY_TYPE)
+      .eq("metadata->>stripe_event_id", entry.event.id)
+      .limit(1);
+    if (existing && existing.length > 0) return;
+    const { error } = await supabase.from("contact_activity").insert({
+      profile_id: entry.profileId,
+      activity_type: IGNORED_EVENT_ACTIVITY_TYPE,
+      title: "Stripe event ignored",
+      description: `${entry.event.type} on ${entry.eventSubscriptionId ?? "no subscription"}: ${entry.detail} Membership kept: ${entry.keptSubscriptionId ?? "none"}.`,
+      metadata,
+    });
+    if (error) log("Ignored-event journal insert failed (non-blocking)", { error: error.message });
+  } catch (journalErr) {
+    log("Ignored-event journal threw (non-blocking)", {
+      error: journalErr instanceof Error ? journalErr.message : String(journalErr),
+    });
+  }
+}
+
+/**
+ * Gate for subscription.updated, invoice.payment_succeeded and
+ * invoice.payment_failed. Returns true when the event must NOT change member
+ * state: either the customer holds more than one live membership subscription
+ * and the event's subscription is not the governing one, or the customer holds
+ * exactly one live membership and the event's subscription is a different one
+ * that is itself not live. With no live membership, or when the event is for
+ * the one live membership, it returns false and the handler behaves exactly as
+ * before. Throws when Stripe cannot answer (see listLiveMembershipSubscriptions).
+ */
+async function isNonGoverningMembershipEvent(
+  stripe: Stripe,
+  supabase: ReturnType<typeof createClient>,
+  event: Stripe.Event,
+  profile: { id: string; subscription_id?: string | null },
+  stripeCustomerId: string,
+  eventSubscriptionId: string | null,
+): Promise<boolean> {
+  const live = await listLiveMembershipSubscriptions(stripe, stripeCustomerId, event.type);
+  if (live.length === 0) return false;
+  if (live.length === 1) {
+    // The event is for the one live membership, or carries no subscription:
+    // unchanged behavior.
+    if (!eventSubscriptionId || live[0].id === eventSubscriptionId) return false;
+    // The event's subscription is itself not live (for example a new business
+    // subscription left incomplete by a declined first charge) while the
+    // customer holds a live membership other than it. That membership must not
+    // be touched by this event.
+    await journalIgnoredEvent(supabase, {
+      event,
+      reason: "event_subscription_not_live",
+      detail: NOT_LIVE_EVENT_DETAIL,
+      stripeCustomerId,
+      profileId: profile.id,
+      pointerBefore: profile.subscription_id ?? null,
+      eventSubscriptionId,
+      keptSubscriptionId: live[0].id,
+      liveSubscriptionIds: [live[0].id],
+    });
+    return true;
+  }
+  const governingId = governingMembershipId(live, profile.subscription_id);
+  if (eventSubscriptionId && eventSubscriptionId === governingId) return false;
+  await journalIgnoredEvent(supabase, {
+    event,
+    reason: "not_governing_membership",
+    detail: "the customer has more than one live membership subscription and this one is not the governing membership, so member state was not changed.",
+    stripeCustomerId,
+    profileId: profile.id,
+    pointerBefore: profile.subscription_id ?? null,
+    eventSubscriptionId,
+    keptSubscriptionId: governingId,
+    liveSubscriptionIds: live.map((sub) => sub.id),
+  });
+  return true;
+}
+
+/**
+ * customer.subscription.updated with a status the handler does not map
+ * (incomplete, incomplete_expired, paused) never changes member state, with or
+ * without the guard. When the customer also holds a live membership other than
+ * the event's subscription, leave a journal row so the skipped event is
+ * explained. Journal only and best-effort: nothing after it can write, so a
+ * failed lookup here is logged and never fails the event.
+ */
+async function journalNotLiveSubscriptionUpdate(
+  stripe: Stripe,
+  supabase: ReturnType<typeof createClient>,
+  event: Stripe.Event,
+  stripeCustomerId: string,
+  eventSubscriptionId: string,
+) {
+  try {
+    const profile = await findProfileByCustomerId(supabase, stripeCustomerId);
+    if (!profile) return;
+    const live = await listLiveMembershipSubscriptions(
+      stripe,
+      stripeCustomerId,
+      `${event.type}, journal only, this event is not retried`,
+    );
+    const otherLive = live.filter((sub) => sub.id !== eventSubscriptionId);
+    if (otherLive.length === 0) return;
+    await journalIgnoredEvent(supabase, {
+      event,
+      reason: "event_subscription_not_live",
+      detail: NOT_LIVE_EVENT_DETAIL,
+      stripeCustomerId,
+      profileId: profile.id,
+      pointerBefore: profile.subscription_id ?? null,
+      eventSubscriptionId,
+      keptSubscriptionId: governingMembershipId(otherLive, profile.subscription_id),
+      liveSubscriptionIds: otherLive.map((sub) => sub.id),
+    });
+  } catch (journalErr) {
+    log("Not-live update journal skipped (non-blocking)", {
+      error: journalErr instanceof Error ? journalErr.message : String(journalErr),
+    });
+  }
+}
+
 // ── event handlers ───────────────────────────────────────────────────────
 
 async function handleCheckoutCompleted(
@@ -1295,6 +1521,7 @@ async function handleCheckoutCompleted(
 
 async function handleInvoicePaymentSucceeded(
   event: Stripe.Event,
+  stripe: Stripe,
   supabase: ReturnType<typeof createClient>
 ) {
   const invoice = event.data.object as Stripe.Invoice;
@@ -1323,42 +1550,58 @@ async function handleInvoicePaymentSucceeded(
   const profile = await findProfileByCustomerId(supabase, stripeCustomerId);
 
   if (profile) {
-    const periodEnd = invoice.lines?.data?.[0]?.period?.end;
-    const updates: Record<string, unknown> = {
-      subscription_status: "active",
-      cancel_at_period_end: false,
-    };
-    if (periodEnd) {
-      updates.subscription_ends_at = new Date(periodEnd * 1000).toISOString();
-    }
-    await supabase.from("profiles").update(updates).eq("id", profile.id);
-    log("Profile updated to active", { userId: profile.id });
+    // Membership guard: with more than one live membership subscription on the
+    // customer, only the governing one may change member state. A lookup
+    // failure throws here, before any write, so Stripe retries the event.
+    const memberStateIgnored = await isNonGoverningMembershipEvent(
+      stripe,
+      supabase,
+      event,
+      profile,
+      stripeCustomerId,
+      invoiceSubscriptionId(invoice),
+    );
 
-    // Sweep-aware: also update people.member_status to keep new-schema canonical in sync.
-    // Best-effort - never block the profile update path. Identity is the shared
-    // resolver's call, and mint:true means a renewal for a member who somehow has
-    // no people row now creates one instead of logging a skip forever.
-    try {
-      const { personId, via } = await resolvePerson(supabase, {
-        authUserId: profile.id,
-        email: profile.email ?? undefined,
-        profile,
-        source: "stripe_webhook",
-        mint: true,
-      });
-      if (personId) {
-        await supabase
-          .from("people")
-          .update({ member_status: "active", updated_at: new Date().toISOString() })
-          .eq("id", personId);
-        log("People row synced to active", { personId, via, source: "invoice.payment_succeeded" });
-      } else {
-        log("No people row could be resolved for profile, skipping sync", { profileId: profile.id, source: "invoice.payment_succeeded" });
+    if (!memberStateIgnored) {
+      const periodEnd = invoice.lines?.data?.[0]?.period?.end;
+      const updates: Record<string, unknown> = {
+        subscription_status: "active",
+        cancel_at_period_end: false,
+      };
+      if (periodEnd) {
+        updates.subscription_ends_at = new Date(periodEnd * 1000).toISOString();
       }
-    } catch (syncErr) {
-      log("People sync failed (non-blocking)", { error: syncErr instanceof Error ? syncErr.message : String(syncErr), source: "invoice.payment_succeeded" });
+      await supabase.from("profiles").update(updates).eq("id", profile.id);
+      log("Profile updated to active", { userId: profile.id });
+
+      // Sweep-aware: also update people.member_status to keep new-schema canonical in sync.
+      // Best-effort - never block the profile update path. Identity is the shared
+      // resolver's call, and mint:true means a renewal for a member who somehow has
+      // no people row now creates one instead of logging a skip forever.
+      try {
+        const { personId, via } = await resolvePerson(supabase, {
+          authUserId: profile.id,
+          email: profile.email ?? undefined,
+          profile,
+          source: "stripe_webhook",
+          mint: true,
+        });
+        if (personId) {
+          await supabase
+            .from("people")
+            .update({ member_status: "active", updated_at: new Date().toISOString() })
+            .eq("id", personId);
+          log("People row synced to active", { personId, via, source: "invoice.payment_succeeded" });
+        } else {
+          log("No people row could be resolved for profile, skipping sync", { profileId: profile.id, source: "invoice.payment_succeeded" });
+        }
+      } catch (syncErr) {
+        log("People sync failed (non-blocking)", { error: syncErr instanceof Error ? syncErr.message : String(syncErr), source: "invoice.payment_succeeded" });
+      }
     }
 
+    // The payment ledger row records the charge itself, not member state, so it
+    // is written for a non-governing subscription too.
     // Only log payment for renewals, not the initial subscription (checkout already logged it)
     if (billingReason !== "subscription_create") {
       await insertPayment(supabase, {
@@ -1561,6 +1804,7 @@ async function notifyReferrerEarned(
 
 async function handleInvoicePaymentFailed(
   event: Stripe.Event,
+  stripe: Stripe,
   supabase: ReturnType<typeof createClient>
 ) {
   const invoice = event.data.object as Stripe.Invoice;
@@ -1583,33 +1827,49 @@ async function handleInvoicePaymentFailed(
   const profile = await findProfileByCustomerId(supabase, stripeCustomerId);
 
   if (profile) {
-    await supabase
-      .from("profiles")
-      .update({ subscription_status: "past_due" })
-      .eq("id", profile.id);
-    log("Profile marked past_due", { userId: profile.id });
+    // Membership guard: with more than one live membership subscription on the
+    // customer, only the governing one may change member state. A lookup
+    // failure throws here, before any write, so Stripe retries the event.
+    const memberStateIgnored = await isNonGoverningMembershipEvent(
+      stripe,
+      supabase,
+      event,
+      profile,
+      stripeCustomerId,
+      invoiceSubscriptionId(invoice),
+    );
 
-    // Sweep-aware: also update people.member_status to past_due. Identity via the
-    // shared resolver.
-    try {
-      const { personId, via } = await resolvePerson(supabase, {
-        authUserId: profile.id,
-        email: profile.email ?? undefined,
-        profile,
-        source: "stripe_webhook",
-        mint: true,
-      });
-      if (personId) {
-        await supabase
-          .from("people")
-          .update({ member_status: "past_due", updated_at: new Date().toISOString() })
-          .eq("id", personId);
-        log("People row synced to past_due", { personId, via, source: "invoice.payment_failed" });
+    if (!memberStateIgnored) {
+      await supabase
+        .from("profiles")
+        .update({ subscription_status: "past_due" })
+        .eq("id", profile.id);
+      log("Profile marked past_due", { userId: profile.id });
+
+      // Sweep-aware: also update people.member_status to past_due. Identity via the
+      // shared resolver.
+      try {
+        const { personId, via } = await resolvePerson(supabase, {
+          authUserId: profile.id,
+          email: profile.email ?? undefined,
+          profile,
+          source: "stripe_webhook",
+          mint: true,
+        });
+        if (personId) {
+          await supabase
+            .from("people")
+            .update({ member_status: "past_due", updated_at: new Date().toISOString() })
+            .eq("id", personId);
+          log("People row synced to past_due", { personId, via, source: "invoice.payment_failed" });
+        }
+      } catch (syncErr) {
+        log("People sync failed (non-blocking)", { error: syncErr instanceof Error ? syncErr.message : String(syncErr), source: "invoice.payment_failed" });
       }
-    } catch (syncErr) {
-      log("People sync failed (non-blocking)", { error: syncErr instanceof Error ? syncErr.message : String(syncErr), source: "invoice.payment_failed" });
     }
 
+    // The payment ledger row records the failed charge itself, not member
+    // state, so it is written for a non-governing subscription too.
     await insertPayment(supabase, {
       user_id: profile.id,
       stripe_customer_id: stripeCustomerId,
@@ -1627,6 +1887,7 @@ async function handleInvoicePaymentFailed(
 
 async function handleSubscriptionDeleted(
   event: Stripe.Event,
+  stripe: Stripe,
   supabase: ReturnType<typeof createClient>
 ) {
   const subscription = event.data.object as Stripe.Subscription;
@@ -1647,6 +1908,29 @@ async function handleSubscriptionDeleted(
   }
 
   const profile = await findProfileByCustomerId(supabase, stripeCustomerId);
+
+  // Membership guard, before any write: ask Stripe once whether this customer
+  // still has ANOTHER live membership subscription. If it does, the membership
+  // did not end (for example the old social plan closing after an upgrade to
+  // business), so nothing below runs. A lookup failure throws here so the
+  // processed marker is rolled back and Stripe retries; it never falls through
+  // to the teardown.
+  const liveMemberships = await listLiveMembershipSubscriptions(stripe, stripeCustomerId, event.type);
+  const otherLive = liveMemberships.filter((sub) => sub.id !== subscription.id);
+  if (otherLive.length > 0) {
+    await journalIgnoredEvent(supabase, {
+      event,
+      reason: "other_live_membership",
+      detail: "this subscription ended but the customer still has another live membership subscription, so the member was left untouched.",
+      stripeCustomerId,
+      profileId: profile?.id ?? null,
+      pointerBefore: profile?.subscription_id ?? null,
+      eventSubscriptionId: subscription.id,
+      keptSubscriptionId: governingMembershipId(otherLive, profile?.subscription_id),
+      liveSubscriptionIds: otherLive.map((sub) => sub.id),
+    });
+    return;
+  }
 
   if (profile) {
     await supabase
@@ -1815,6 +2099,7 @@ const INDEFINITE_PAUSE_SENTINEL = "2999-01-01T00:00:00.000Z";
 
 async function handleSubscriptionUpdated(
   event: Stripe.Event,
+  stripe: Stripe,
   supabase: ReturnType<typeof createClient>
 ) {
   const subscription = event.data.object as Stripe.Subscription;
@@ -1845,10 +2130,23 @@ async function handleSubscriptionUpdated(
   const mappedStatus = statusMap[subscription.status] || null;
   if (!mappedStatus) {
     log("Unmapped subscription status, skipping update", { status: subscription.status });
+    // Still nothing is written to the member. Journal the skip when this
+    // customer has a live membership other than this subscription.
+    await journalNotLiveSubscriptionUpdate(stripe, supabase, event, stripeCustomerId, subscription.id);
     return;
   }
 
   const profile = await findProfileByCustomerId(supabase, stripeCustomerId);
+
+  // Membership guard: with more than one live membership subscription on the
+  // customer, only the governing one may change member state. A lookup failure
+  // throws here, before any write, so Stripe retries the event.
+  if (
+    profile &&
+    (await isNonGoverningMembershipEvent(stripe, supabase, event, profile, stripeCustomerId, subscription.id))
+  ) {
+    return;
+  }
 
   if (profile) {
     const updates: Record<string, unknown> = {
@@ -2039,16 +2337,16 @@ serve(async (req) => {
         await handleCheckoutCompleted(event, stripe, supabase);
         break;
       case "invoice.payment_succeeded":
-        await handleInvoicePaymentSucceeded(event, supabase);
+        await handleInvoicePaymentSucceeded(event, stripe, supabase);
         break;
       case "invoice.payment_failed":
-        await handleInvoicePaymentFailed(event, supabase);
+        await handleInvoicePaymentFailed(event, stripe, supabase);
         break;
       case "customer.subscription.deleted":
-        await handleSubscriptionDeleted(event, supabase);
+        await handleSubscriptionDeleted(event, stripe, supabase);
         break;
       case "customer.subscription.updated":
-        await handleSubscriptionUpdated(event, supabase);
+        await handleSubscriptionUpdated(event, stripe, supabase);
         break;
       case "account.updated": {
         const account = event.data.object as Stripe.Account;
