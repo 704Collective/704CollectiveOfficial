@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation';
 import { CalendarSyncButton } from '@/components/CalendarSyncButton';
 import { markOnboardingCalendarDone } from '@/lib/onboardingStorage';
 import { BusinessApplicationReviewNote } from '@/components/BusinessApplicationReviewNote';
+import { AlreadyMemberNote } from '@/components/AlreadyMemberNote';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -277,6 +278,7 @@ export default function SettingsPage() {
       <main id="main-content" className="max-w-2xl mx-auto px-4 py-8 space-y-6">
         <h1 className="text-2xl font-semibold">Account Settings</h1>
 
+        <AlreadyMemberNote />
         <BusinessApplicationReviewNote applicationStatus={p?.application_status} />
 
         {/* Profile */}

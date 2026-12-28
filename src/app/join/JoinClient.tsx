@@ -21,6 +21,10 @@ import {
   type PromoQuoteView,
 } from '@/lib/promoQuote';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  liveMembershipPurchaseBlock,
+  liveMembershipRedirectPath,
+} from '@/lib/liveMembershipPurchase';
 import Nav from '@/components/Nav';
 import { Footer } from '@/components/Footer';
 import {
@@ -223,7 +227,7 @@ function JoinInner({ bfCouponSet }: { bfCouponSet: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const plan = searchParams.get('plan');
-  const { user, isActiveMember, loading: authLoading } = useAuth();
+  const { user, profile, isActiveMember, loading: authLoading } = useAuth();
   usePageTitle("Join 704 Collective - Charlotte's Young Professionals Community");
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -318,13 +322,15 @@ function JoinInner({ bfCouponSet }: { bfCouponSet: boolean }) {
   useEffect(() => { setBfWindow(isBfSaleActive()); }, []);
   const bfSaleActive = bfCouponSet && bfWindow;
 
-  // Only redirect away if the user already has an active membership.
-  // Non-members, canceled members, and new signups should stay on /join.
+  // Live members cannot start a second membership purchase.
+  // Non-members, canceled members whose access has ended, and new signups stay.
   useEffect(() => {
-    if (!authLoading && user && isActiveMember) {
-      router.push('/dashboard');
+    if (authLoading || !user) return;
+    const live = liveMembershipPurchaseBlock(profile);
+    if (live.blocked) {
+      router.push(liveMembershipRedirectPath(live));
     }
-  }, [authLoading, user, isActiveMember, router]);
+  }, [authLoading, user, profile, router]);
 
   useEffect(() => {
     async function fetchEvents() {
@@ -580,6 +586,11 @@ function JoinInner({ bfCouponSet }: { bfCouponSet: boolean }) {
   // Logged-in non-members bypass the form and go straight to Stripe.
   // Everyone else lands on /join?plan=social to fill in their details first.
   const handleSocialClick = async () => {
+    const live = liveMembershipPurchaseBlock(profile);
+    if (user && live.blocked) {
+      router.push(liveMembershipRedirectPath(live));
+      return;
+    }
     if (user && !isActiveMember) {
       setSocialLoading(true);
       setPromoCodeError(null);

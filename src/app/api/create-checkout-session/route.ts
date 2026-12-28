@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import { createRateLimiter } from '@/lib/upstash';
 import { recordRateLimit429 } from '@/lib/rateLimitMetrics';
 import { bfCouponId, isBfSaleActive } from '@/lib/bfSale';
+import { liveMembershipPurchaseBlock } from '@/lib/liveMembershipPurchase';
 
 const limiter = createRateLimiter('create-checkout-session', 10);
 
@@ -52,6 +53,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const { data: liveProfile } = await supabase
+      .from('profiles')
+      .select(
+        'subscription_status, subscription_ends_at, membership_override, cancel_at_period_end, subscription_paused_until, subscription_id, referred_by_code, referred_by_ambassador_id',
+      )
+      .eq('id', user.id)
+      .maybeSingle();
+
+    const live = liveMembershipPurchaseBlock(liveProfile);
+    if (live.blocked) {
+      return NextResponse.json(
+        { error: live.message, message: live.message },
+        { status: 409 },
+      );
+    }
+
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
       apiVersion: '2026-02-25.clover',
     });
@@ -91,11 +108,7 @@ export async function POST(request: NextRequest) {
     // dashboard, where there is no ref link to carry a claim, so the only
     // trustworthy source is what was stamped on the profile when they first
     // arrived. Anything posted in the body is ignored outright.
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('referred_by_code, referred_by_ambassador_id')
-      .eq('id', user.id)
-      .maybeSingle();
+    const profile = liveProfile;
 
     const storedReferralCode =
       typeof profile?.referred_by_code === 'string' ? profile.referred_by_code.trim() : '';

@@ -13,6 +13,10 @@ import { MarketingPageRoot } from '@/components/MarketingPageRoot';
 import { PromoCodeField } from '@/components/PromoCodeField';
 import { supabase } from '@/integrations/supabase/client';
 import { readAttributionPayload } from '@/lib/attribution';
+import {
+  liveMembershipPurchaseBlock,
+  liveMembershipRedirectPath,
+} from '@/lib/liveMembershipPurchase';
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
@@ -58,7 +62,22 @@ export default function CheckoutPage() {
         router.replace('/signup');
         return;
       }
-      setAuthChecked(true);
+      void supabase
+        .from('profiles')
+        .select(
+          'subscription_status, subscription_ends_at, membership_override, cancel_at_period_end, subscription_paused_until, subscription_id',
+        )
+        .eq('id', session.user.id)
+        .maybeSingle()
+        .then(({ data: profile }) => {
+          if (cancelled) return;
+          const live = liveMembershipPurchaseBlock(profile);
+          if (live.blocked) {
+            router.replace(liveMembershipRedirectPath(live));
+            return;
+          }
+          setAuthChecked(true);
+        });
     });
     return () => { cancelled = true; };
   }, [router]);
@@ -77,6 +96,10 @@ export default function CheckoutPage() {
           // A bad code is the member's problem to fix inline; anything else is
           // ours and takes over the page.
           if (data.error === 'invalid_promo_code') return 'invalid';
+          if (res.status === 409) {
+            router.replace('/dashboard?membership=already');
+            return 'error';
+          }
           setError(data.error || 'Failed to start checkout');
           return 'error';
         }
@@ -88,7 +111,7 @@ export default function CheckoutPage() {
         return 'error';
       }
     },
-    [],
+    [router],
   );
 
   // Mint the opening full-price session once auth clears.

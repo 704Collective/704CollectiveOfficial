@@ -2,6 +2,10 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isHelperAdminAllowedPath } from '@/lib/admin/staffGate';
 import { postAuthDestination } from '@/lib/postAuthRedirect';
+import {
+  liveMembershipPurchaseBlock,
+  liveMembershipRedirectPath,
+} from '@/lib/liveMembershipPurchase';
 
 // Paths that must bypass all authentication checks entirely.
 // Keeps static/public assets from triggering Supabase getUser() calls,
@@ -125,6 +129,31 @@ export async function updateSession(request: NextRequest) {
         bannedRedirect.cookies.set(cookie.name, cookie.value);
       });
       return bannedRedirect;
+    }
+  }
+
+  // Live members cannot start a second membership purchase from /join.
+  if (user && (path === '/join' || path.startsWith('/join/'))) {
+    const { data: joinProfile } = await supabase
+      .from('profiles')
+      .select(
+        'subscription_status, subscription_ends_at, membership_override, cancel_at_period_end, subscription_paused_until, subscription_id',
+      )
+      .eq('id', user.id)
+      .is('deleted_at', null)
+      .maybeSingle();
+    const live = liveMembershipPurchaseBlock(joinProfile);
+    if (live.blocked) {
+      const url = request.nextUrl.clone();
+      const dest = liveMembershipRedirectPath(live);
+      const destUrl = new URL(dest, request.nextUrl.origin);
+      url.pathname = destUrl.pathname;
+      url.search = destUrl.search;
+      const liveRedirect = NextResponse.redirect(url);
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        liveRedirect.cookies.set(cookie.name, cookie.value);
+      });
+      return liveRedirect;
     }
   }
 

@@ -25,6 +25,7 @@ import { NonMemberDashboard } from '@/components/NonMemberDashboard';
 import { HubsPreviewWidget } from '@/components/HubsPreviewWidget';
 import { ReferralEarningsCard } from '@/components/dashboard/ReferralEarningsCard';
 import { BusinessApplicationReviewNote } from '@/components/BusinessApplicationReviewNote';
+import { AlreadyMemberNote } from '@/components/AlreadyMemberNote';
 import { trackPurchase } from '@/components/MetaPixel';
 import { SuggestEventModal } from '@/components/SuggestEventModal';
 import { Crown, AlertCircle, CreditCard, Loader2, Lightbulb, Heart, ArrowRight, Rss, Briefcase } from 'lucide-react';
@@ -383,6 +384,9 @@ export default function Dashboard() {
     return (
       <>
         <Header />
+        <div className={cn(DASHBOARD_MAIN, 'pt-6')}>
+          <AlreadyMemberNote />
+        </div>
         <NonMemberDashboard
           profile={{
             id: user.id,
@@ -433,6 +437,7 @@ export default function Dashboard() {
 
       <main id="main-content" className={cn(DASHBOARD_MAIN, 'space-y-6')}>
 
+        <AlreadyMemberNote />
         <BusinessApplicationReviewNote applicationStatus={p.application_status} />
 
         {/* Ambassador dual-role banner */}

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { bfCouponId, isBfSaleActive } from "../_shared/bfSale.ts";
+import { liveMembershipPurchaseBlock } from "../_shared/liveMembershipPurchase.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -180,24 +181,50 @@ serve(async (req) => {
 
     // --- Stripe customer: profile-first lookup (only for authenticated users) ---
     let customerId: string | undefined;
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false } }
+    );
+
+    const liveSelect =
+      "stripe_customer_id, subscription_status, subscription_ends_at, membership_override, cancel_at_period_end, subscription_paused_until, subscription_id";
 
     if (userId) {
-      const supabaseAdmin = createClient(
-        Deno.env.get("SUPABASE_URL") ?? "",
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-        { auth: { persistSession: false } }
-      );
-
       const { data: profile } = await supabaseAdmin
         .from("profiles")
-        .select("stripe_customer_id")
+        .select(liveSelect)
         .eq("id", userId)
         .is("deleted_at", null)
         .maybeSingle();
 
+      const live = liveMembershipPurchaseBlock(profile);
+      if (live.blocked) {
+        logStep("Refused live membership", { userId });
+        return new Response(JSON.stringify({ error: live.message }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       if (profile?.stripe_customer_id) {
         customerId = profile.stripe_customer_id;
         logStep("Using stored Stripe customer", { customerId });
+      }
+    } else if (checkoutEmail) {
+      const { data: emailProfile } = await supabaseAdmin
+        .from("profiles")
+        .select(liveSelect)
+        .ilike("email", checkoutEmail)
+        .is("deleted_at", null)
+        .maybeSingle();
+      const live = liveMembershipPurchaseBlock(emailProfile);
+      if (live.blocked) {
+        logStep("Refused live membership by email");
+        return new Response(JSON.stringify({ error: live.message }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
     }
 
