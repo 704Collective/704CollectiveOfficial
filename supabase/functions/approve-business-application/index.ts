@@ -31,12 +31,14 @@ function randomPublicId12(): string {
  *  1.  Load application; idempotency-guard against double-approval
  *  2.  Load profile by profile_id (canonical link set at signup)
  *  3.  Retrieve SetupIntent and validate card was saved
- *  4.  Set saved card as customer's default payment method
- *  5.  Charge STRIPE_BUSINESS_PRICE_ID (monthly only)
- *  6.  If existing social member: calculate real proration, cancel social sub
- *  7.  Optionally create one-time coupon for proration credit
- *  8.  Create business subscription with explicit payment method
- *  9.  Validate subscription succeeded
+ *  4.  Charge STRIPE_BUSINESS_PRICE_ID (monthly only) on that card
+ *  5.  Only after the charge succeeds, set the card as the customer default
+ *  6.  If existing social member: work out the credit for unused social days
+ *  7.  Optionally create one-time coupon for that credit
+ *  8.  Create business subscription with explicit payment method (credit on
+ *      the first invoice only)
+ *  9.  Validate subscription succeeded, then cancel the old social sub
+ *      (no Stripe proration, no final invoice)
  * 10.  Update profile (member_type, subscription_id, etc.)
  * 11.  Ensure business_card row exists
  * 12.  Insert welcome posts on social + business feeds
@@ -46,6 +48,12 @@ function randomPublicId12(): string {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY")!;
+  // Leftovers from a failed attempt. Cleared in the catch if the charge never succeeded.
+  let couponId: string | null = null;
+  let createdSubscriptionId: string | null = null;
+  let chargeSucceeded = false;
 
   try {
     const supabase = createClient(
@@ -81,7 +89,6 @@ serve(async (req) => {
       );
     }
 
-    const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY")!;
     const SITE_URL = Deno.env.get("SITE_URL") ?? "https://704collective.com";
 
     const { application_id } = await req.json();
@@ -177,23 +184,8 @@ serve(async (req) => {
     const paymentMethodId: string = typeof pmRaw === "string" ? pmRaw : pmRaw.id;
     console.log("[APPROVE] paymentMethodId:", paymentMethodId);
 
-    // ── Step 6: Set payment method as customer's default ─────────────────────
-    console.log("[APPROVE] Setting default payment method on customer");
-    const custUpdateRes = await fetch(
-      `https://api.stripe.com/v1/customers/${stripeCustomerId}`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          "invoice_settings[default_payment_method]": paymentMethodId,
-        }).toString(),
-      }
-    );
-    const custUpdate = await custUpdateRes.json();
-    console.log("[APPROVE] Customer default PM set:", custUpdate.invoice_settings?.default_payment_method);
+    // Customer default is set only after the business charge succeeds (step 11c).
+    // Setting it here would replace a working social card with a card that may decline.
 
     // ── Step 7: Determine business price ID ──────────────────────────────────
     // Monthly only. STRIPE_BUSINESS_ANNUAL_PRICE_ID stays in env for labeling
@@ -215,9 +207,13 @@ serve(async (req) => {
     const businessPriceAmount: number = bPrice.unit_amount ?? 20000;
     console.log("[APPROVE] businessPriceAmount:", businessPriceAmount, "cents");
 
-    // ── Step 8: Proration for existing social member ─────────────────────────
+    // ── Step 8: Credit for existing social member ────────────────────────────
+    // Only the credit is worked out here. The social subscription is cancelled
+    // AFTER the business subscription is live (step 11b), so a failed business
+    // charge never leaves the member without a membership.
     let proratedCredit = 0;
-    let couponId: string | null = null;
+    // Set when a live social subscription must be cancelled once business is live.
+    let socialSubToCancel: string | null = null;
 
     if (
       profile.member_type === "social" &&
@@ -232,25 +228,54 @@ serve(async (req) => {
       );
       const stripeSub = await stripeRes.json();
 
+      // Current Stripe API versions carry the billing period on the
+      // subscription item. Read it there first; fall back to the top-level
+      // fields only when the item has none.
+      const firstItem = stripeSub.items?.data?.[0];
+      const itemHasPeriod = Boolean(firstItem?.current_period_start && firstItem?.current_period_end);
+      const periodStart: number | null =
+        (itemHasPeriod ? firstItem.current_period_start : stripeSub.current_period_start) ?? null;
+      const periodEnd: number | null =
+        (itemHasPeriod ? firstItem.current_period_end : stripeSub.current_period_end) ?? null;
+
       console.log(
         "[APPROVE] Social sub status:", stripeSub.status,
-        "period:", stripeSub.current_period_start, "→", stripeSub.current_period_end
+        "period:", periodStart, "->", periodEnd,
+        "read from:", itemHasPeriod ? "item" : "top level"
       );
 
-      if (stripeSub.current_period_start && stripeSub.current_period_end) {
+      // A subscription Stripe does not know, or one that has already ended, is
+      // not an active social subscription: no credit, nothing to cancel.
+      const socialIsLive =
+        Boolean(stripeSub.id) &&
+        stripeSub.status !== "canceled" &&
+        stripeSub.status !== "incomplete_expired";
+
+      if (!socialIsLive) {
+        console.log(
+          "[APPROVE] Social sub is not live in Stripe - no credit, nothing to cancel. Status:",
+          stripeSub.status ?? stripeSub.error?.code ?? "unknown"
+        );
+      } else if (!periodStart || !periodEnd) {
+        // Stop before any charge rather than upgrade a member with no credit
+        // or leave two subscriptions running.
+        throw new Error(
+          `Could not read the billing period of social subscription ${profile.subscription_id} - approval stopped before any charge`
+        );
+      } else {
+        socialSubToCancel = profile.subscription_id;
+
         const nowSec = Math.floor(Date.now() / 1000);
-        const periodStart: number = stripeSub.current_period_start;
-        const periodEnd: number = stripeSub.current_period_end;
         const totalDaysInPeriod = (periodEnd - periodStart) / 86400;
         const daysRemaining = Math.max(0, (periodEnd - nowSec) / 86400);
 
         // Use the actual subscription unit_amount rather than a hardcoded price
-        const firstItem = stripeSub.items?.data?.[0];
         const unitAmount: number = firstItem?.price?.unit_amount ?? 3000;
         console.log(
           "[APPROVE] Social sub unit_amount:", unitAmount,
           "totalDaysInPeriod:", totalDaysInPeriod.toFixed(2),
-          "daysRemaining:", daysRemaining.toFixed(2)
+          "daysRemaining:", daysRemaining.toFixed(2),
+          "nowSec:", nowSec
         );
 
         const dailyRate = unitAmount / totalDaysInPeriod;
@@ -258,24 +283,6 @@ serve(async (req) => {
         // Cap: coupon must never equal or exceed the new charge
         proratedCredit = Math.min(proratedCredit, businessPriceAmount - 1);
         console.log("[APPROVE] proratedCredit (after cap):", proratedCredit, "cents");
-
-        // Cancel social subscription with prorate=true
-        console.log("[APPROVE] Cancelling social subscription:", profile.subscription_id);
-        const cancelRes = await fetch(
-          `https://api.stripe.com/v1/subscriptions/${profile.subscription_id}`,
-          {
-            method: "DELETE",
-            headers: {
-              Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
-              "Content-Type": "application/x-www-form-urlencoded",
-            },
-            body: "prorate=true",
-          }
-        );
-        const cancelResult = await cancelRes.json();
-        console.log("[APPROVE] Social sub cancelled, status:", cancelResult.status);
-      } else {
-        console.log("[APPROVE] Social sub has no period data - skipping proration");
       }
     }
 
@@ -300,7 +307,12 @@ serve(async (req) => {
         couponId = coupon.id;
         console.log("[APPROVE] Coupon created:", couponId);
       } else {
+        // No coupon means the credit cannot come off the first invoice. Stop
+        // before any charge; the social subscription is untouched.
         console.error("[APPROVE] Coupon creation failed:", JSON.stringify(coupon));
+        throw new Error(
+          `Could not create the social membership credit in Stripe (${coupon?.error?.message ?? "unknown error"}) - approval stopped before any charge`
+        );
       }
     }
 
@@ -319,6 +331,7 @@ serve(async (req) => {
     );
     if (reusable) {
       sub = reusable;
+      chargeSucceeded = reusable.status === "active" || reusable.status === "trialing";
       console.log("[APPROVE] Reusing existing active business subscription:", reusable.id);
     } else {
       console.log("[APPROVE] Creating business subscription - customer:", stripeCustomerId, "price:", businessPriceId);
@@ -332,7 +345,10 @@ serve(async (req) => {
       });
       // expand latest_invoice.payment_intent so we can inspect the charge result
       subBody.append("expand[]", "latest_invoice.payment_intent");
-      if (couponId) subBody.set("coupon", couponId);
+      // One-time amount-off credit on the first invoice only. Stripe API
+      // versions from 2025-03-31.basil on take it through `discounts`; the
+      // old top-level `coupon` parameter is gone.
+      if (couponId) subBody.set("discounts[0][coupon]", couponId);
 
       const subRes = await fetch("https://api.stripe.com/v1/subscriptions", {
         method: "POST",
@@ -343,6 +359,7 @@ serve(async (req) => {
         body: subBody.toString(),
       });
       sub = await subRes.json();
+      if (sub.id) createdSubscriptionId = sub.id;
     }
 
     const invoiceId =
@@ -378,10 +395,16 @@ serve(async (req) => {
           Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
           "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: new URLSearchParams({ off_session: "true" }).toString(),
+        body: new URLSearchParams({
+          off_session: "true",
+          payment_method: paymentMethodId,
+        }).toString(),
       });
       const paid = await payRes.json();
       console.log("[APPROVE] Invoice pay status:", paid.status, "paid:", paid.amount_paid);
+      if (!payRes.ok) {
+        throw new Error(paid?.error?.message ?? "Invoice payment failed");
+      }
 
       const subRefresh = await fetch(
         `https://api.stripe.com/v1/subscriptions/${newSubscriptionId}`,
@@ -404,6 +427,100 @@ serve(async (req) => {
     }
 
     console.log("[APPROVE] Subscription is active:", newSubscriptionId);
+    chargeSucceeded = true;
+
+    // ── Step 11c: Charge succeeded. Now the new card may become the customer default.
+    console.log("[APPROVE] Setting default payment method on customer");
+    const custUpdateRes = await fetch(
+      `https://api.stripe.com/v1/customers/${stripeCustomerId}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          "invoice_settings[default_payment_method]": paymentMethodId,
+        }).toString(),
+      }
+    );
+    const custUpdate = await custUpdateRes.json();
+    console.log("[APPROVE] Customer default PM set:", custUpdate.invoice_settings?.default_payment_method);
+
+    // ── Step 11b: Real credit applied, then cancel the social subscription ───
+    // The credit told to the admin, the member and the logs is what Stripe
+    // actually took off the first invoice, not the estimate from step 8.
+    let appliedCredit = 0;
+    let firstChargeCents = 0;
+    if (invoiceId) {
+      try {
+        const invRes = await fetch(
+          `https://api.stripe.com/v1/invoices/${invoiceId}`,
+          { headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` } }
+        );
+        const inv = await invRes.json();
+        if (!invRes.ok) throw new Error(inv?.error?.message ?? `HTTP ${invRes.status}`);
+        firstChargeCents = typeof inv.amount_paid === "number" ? inv.amount_paid : (inv.total ?? 0);
+        appliedCredit = (inv.total_discount_amounts ?? []).reduce(
+          (sum: number, d: { amount?: number }) => sum + (d.amount ?? 0),
+          0
+        );
+        console.log(
+          "[APPROVE] Credit applied on first invoice:", appliedCredit, "cents.",
+          "First charge:", firstChargeCents, "cents.",
+          "Invoice", invoiceId, "subtotal:", inv.subtotal, "total:", inv.total
+        );
+      } catch (invErr) {
+        // The coupon was attached at creation, so its amount is the best record left.
+        appliedCredit = couponId && !reusable ? proratedCredit : 0;
+        firstChargeCents = Math.max(0, businessPriceAmount - appliedCredit);
+        console.error(
+          "[APPROVE] LOUD: could not read invoice", invoiceId, "to confirm the credit:", String(invErr),
+          "- reporting", appliedCredit, "cents"
+        );
+      }
+      if (couponId && !reusable && appliedCredit !== proratedCredit) {
+        console.error(
+          "[APPROVE] LOUD: credit applied", appliedCredit, "cents differs from credit worked out", proratedCredit, "cents"
+        );
+      }
+    }
+
+    // Business is live and paid. Only now cancel the social subscription:
+    // immediately, with Stripe proration off and no final invoice, so Stripe
+    // adds no second credit or refund on top of the coupon. A failure here is
+    // not rolled back; it is logged and returned as a warning for a manual cancel.
+    let socialCancelWarning: string | null = null;
+    if (socialSubToCancel) {
+      console.log("[APPROVE] Cancelling social subscription (no proration, no final invoice):", socialSubToCancel);
+      try {
+        const cancelRes = await fetch(
+          `https://api.stripe.com/v1/subscriptions/${socialSubToCancel}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({ prorate: "false", invoice_now: "false" }).toString(),
+          }
+        );
+        const cancelResult = await cancelRes.json();
+        if (cancelRes.ok && cancelResult.status === "canceled") {
+          console.log("[APPROVE] Social sub cancelled:", socialSubToCancel);
+        } else {
+          socialCancelWarning =
+            `Social subscription ${socialSubToCancel} was NOT cancelled and still needs a manual cancel in Stripe (` +
+            `${cancelResult?.error?.message ?? `status ${cancelResult?.status ?? "unknown"}`})`;
+        }
+      } catch (cancelErr) {
+        socialCancelWarning =
+          `Social subscription ${socialSubToCancel} was NOT cancelled and still needs a manual cancel in Stripe (${String(cancelErr)})`;
+      }
+      if (socialCancelWarning) {
+        console.error("[APPROVE] LOUD:", socialCancelWarning);
+      }
+    }
 
     // ── Step 12: Update profile ──────────────────────────────────────────────
     // These are the fields the member portal actually gates on: member_type
@@ -656,11 +773,14 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const creditNoteHtml =
-      proratedCredit > 0
-        ? `<p>Your social membership credit of $${(proratedCredit / 100).toFixed(2)} has been applied to your first month.</p>`
+      appliedCredit > 0
+        ? `<p>Your social membership credit of $${(appliedCredit / 100).toFixed(2)} has been applied to your first month.</p>`
         : undefined;
 
-    console.log("[APPROVE] Sending approval email to:", app.email);
+    console.log(
+      "[APPROVE] Sending approval email to:", app.email,
+      "credit line:", appliedCredit > 0 ? `$${(appliedCredit / 100).toFixed(2)}` : "none"
+    );
     const emailRes = await fetch(`${supabaseUrl}/functions/v1/send-email`, {
       method: "POST",
       headers: {
@@ -683,19 +803,53 @@ serve(async (req) => {
       console.log("[APPROVE] Approval email sent");
     }
 
-    console.log("[APPROVE] Approval complete for application:", application_id, "subscription:", newSubscriptionId);
+    console.log(
+      "[APPROVE] Approval complete for application:", application_id,
+      "subscription:", newSubscriptionId,
+      "credit applied:", appliedCredit, "cents",
+      socialCancelWarning ? "WARNING: social subscription still needs a manual cancel" : ""
+    );
 
     return new Response(
       JSON.stringify({
         success: true,
         subscription_id: newSubscriptionId,
-        prorated_credit_cents: proratedCredit,
+        prorated_credit_cents: appliedCredit,
+        first_charge_cents: firstChargeCents,
+        ...(socialCancelWarning ? { warning: socialCancelWarning } : {}),
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
     console.error("[APPROVE] approve-business-application error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), {
+    // A failed charge must not leave a coupon sitting unused, and must not leave
+    // an incomplete business subscription that a retry could confuse with success.
+    if (!chargeSucceeded) {
+      if (createdSubscriptionId) {
+        try {
+          const cancelRes = await fetch(
+            `https://api.stripe.com/v1/subscriptions/${createdSubscriptionId}`,
+            { method: "DELETE", headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` } }
+          );
+          console.log("[APPROVE] Cleaned up incomplete subscription:", createdSubscriptionId, "HTTP", cancelRes.status);
+        } catch (cleanErr) {
+          console.error("[APPROVE] LOUD: could not cancel incomplete subscription", createdSubscriptionId, String(cleanErr));
+        }
+      }
+      if (couponId) {
+        try {
+          const delRes = await fetch(
+            `https://api.stripe.com/v1/coupons/${couponId}`,
+            { method: "DELETE", headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` } }
+          );
+          console.log("[APPROVE] Cleaned up unused coupon:", couponId, "HTTP", delRes.status);
+        } catch (cleanErr) {
+          console.error("[APPROVE] LOUD: could not delete unused coupon", couponId, String(cleanErr));
+        }
+      }
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    return new Response(JSON.stringify({ error: message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

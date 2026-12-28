@@ -101,6 +101,12 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<'denied' | 'waitlisted' | null>(null);
   const [denyReason, setDenyReason] = useState('');
+  const [approveResult, setApproveResult] = useState<{
+    prorated_credit_cents: number;
+    first_charge_cents: number;
+    warning?: string;
+  } | null>(null);
+  const [approveError, setApproveError] = useState<string | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin-applications'] });
 
@@ -129,6 +135,8 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
   const openDetail = (app: Application) => {
     setSelectedApp(app);
     setNotes(app.admin_notes ?? '');
+    setApproveResult(null);
+    setApproveError(null);
     setDetailOpen(true);
   };
 
@@ -148,12 +156,24 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
         // If the function threw a network/invocation error, fnError is set.
         // The function also returns { error } in the body on a 500, so prefer that message.
         if (fnError) {
-          const msg = (fnData as { error?: string } | null)?.error ?? fnError.message ?? 'Approval failed';
+          let msg = (fnData as { error?: string } | null)?.error ?? fnError.message ?? 'Approval failed';
+          if (typeof fnError === 'object' && fnError !== null && 'context' in fnError) {
+            try {
+              const body = await (fnError as { context: Response }).context.json();
+              if (body?.error) msg = body.error;
+            } catch { /* keep fallback message */ }
+          }
           throw new Error(msg);
         }
         if ((fnData as { success?: boolean } | null)?.success !== true) {
           throw new Error((fnData as { error?: string } | null)?.error ?? 'Approval failed');
         }
+        return fnData as {
+          success: true;
+          prorated_credit_cents?: number;
+          first_charge_cents?: number;
+          warning?: string;
+        };
       } else {
         // reviewing / denied / waitlisted — no Stripe involvement, safe to write directly
         const { error: updateErr } = await supabase
@@ -173,7 +193,7 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
         }
       }
     },
-    onSuccess: (_, { action }) => {
+    onSuccess: (data, { action }) => {
       const labels: Record<string, string> = {
         reviewing:  'Moved to reviewing',
         approved:   'Application approved - member has been notified',
@@ -183,10 +203,29 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
       toast.success(labels[action] ?? 'Updated');
       setPendingAction(null);
       setDenyReason('');
+      if (action === 'approved') {
+        const result = data as {
+          prorated_credit_cents?: number;
+          first_charge_cents?: number;
+          warning?: string;
+        } | undefined;
+        setApproveError(null);
+        setApproveResult({
+          prorated_credit_cents: result?.prorated_credit_cents ?? 0,
+          first_charge_cents: result?.first_charge_cents ?? 0,
+          ...(result?.warning ? { warning: result.warning } : {}),
+        });
+        invalidate();
+        return;
+      }
       setDetailOpen(false);
       invalidate();
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : 'Action failed'),
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Action failed';
+      setApproveError(message);
+      toast.error(message);
+    },
     onSettled: () => setActionLoading(null),
   });
 
@@ -375,6 +414,27 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
                   <div><span className="text-muted-foreground">Card on file: </span>{selectedApp.card_saved ? '✓ Saved' : 'Not yet'}</div>
                 </div>
 
+                {approveResult && (
+                  <div
+                    data-testid="approve-result"
+                    className="rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 space-y-1 text-sm"
+                  >
+                    <p>Credit applied: ${(approveResult.prorated_credit_cents / 100).toFixed(2)}</p>
+                    <p>First charge: ${(approveResult.first_charge_cents / 100).toFixed(2)}</p>
+                    {approveResult.warning && (
+                      <p className="text-yellow-400">{approveResult.warning}</p>
+                    )}
+                  </div>
+                )}
+                {approveError && (
+                  <div
+                    data-testid="approve-error"
+                    className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                  >
+                    {approveError}
+                  </div>
+                )}
+
                 {/* Referral: typed answer, auto-match, confirm-or-correct */}
                 <ApplicationReferralSection application={selectedApp} />
 
@@ -462,7 +522,7 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
                     </Button>
                   )}
                 </div>
-                {selectedApp.status !== 'approved' && (
+                {selectedApp.status !== 'approved' && !approveResult && (
                   <Button
                     className="bg-green-600 hover:bg-green-700 text-white"
                     disabled={!!actionLoading || !!pendingAction || !selectedApp.card_saved}
@@ -471,6 +531,11 @@ export function AdminApplicationsTab({ onNavigateToDashboard }: AdminApplication
                   >
                     <CheckCircle2 className="w-4 h-4 mr-2" />
                     {actionLoading === 'approved' ? 'Approving...' : selectedApp.card_saved ? 'Approve & Charge' : 'Approve (no card yet)'}
+                  </Button>
+                )}
+                {approveResult && (
+                  <Button variant="outline" onClick={() => { setDetailOpen(false); setApproveResult(null); }}>
+                    Close
                   </Button>
                 )}
               </DialogFooter>

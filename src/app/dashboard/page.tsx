@@ -24,6 +24,7 @@ import { OnboardingCard } from '@/components/OnboardingCard';
 import { NonMemberDashboard } from '@/components/NonMemberDashboard';
 import { HubsPreviewWidget } from '@/components/HubsPreviewWidget';
 import { ReferralEarningsCard } from '@/components/dashboard/ReferralEarningsCard';
+import { BusinessApplicationReviewNote } from '@/components/BusinessApplicationReviewNote';
 import { trackPurchase } from '@/components/MetaPixel';
 import { SuggestEventModal } from '@/components/SuggestEventModal';
 import { Crown, AlertCircle, CreditCard, Loader2, Lightbulb, Heart, ArrowRight, Rss, Briefcase } from 'lucide-react';
@@ -431,6 +432,8 @@ export default function Dashboard() {
       />
 
       <main id="main-content" className={cn(DASHBOARD_MAIN, 'space-y-6')}>
+
+        <BusinessApplicationReviewNote applicationStatus={p.application_status} />
 
         {/* Ambassador dual-role banner */}
         {isAmbassador && (

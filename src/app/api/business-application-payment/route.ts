@@ -32,7 +32,9 @@ function buildSupabase(cookieStore: Awaited<ReturnType<typeof cookies>>) {
   );
 }
 
-// GET -- check whether the authenticated user already has a saved card on Stripe
+// GET -- card needed is decided by THIS application, not by whether the Stripe
+// customer happens to have any card. A returning applicant whose card is already
+// recorded still gets hasPaymentMethod true. Everyone else sees the card form.
 export async function GET(request: NextRequest) {
   const cookieStore = await cookies();
   const supabase = buildSupabase(cookieStore);
@@ -54,29 +56,18 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('stripe_customer_id')
-      .eq('id', user.id)
+    const { data: application, error: appError } = await supabase
+      .from('business_applications')
+      .select('card_saved')
+      .eq('profile_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle();
 
-    const stripeCustomerId = profile?.stripe_customer_id as string | null | undefined;
-
-    if (!stripeCustomerId) {
-      return NextResponse.json({ hasPaymentMethod: false });
-    }
-
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-      apiVersion: '2026-02-25.clover',
-    });
-
-    const paymentMethods = await stripe.paymentMethods.list({
-      customer: stripeCustomerId,
-      type: 'card',
-    });
+    if (appError) throw appError;
 
     return NextResponse.json({
-      hasPaymentMethod: paymentMethods.data.length > 0,
+      hasPaymentMethod: application?.card_saved === true,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -114,7 +105,7 @@ export async function POST(request: NextRequest) {
     // Fetch the most recent business application for this user
     const { data: application, error: appError } = await supabase
       .from('business_applications')
-      .select('id, stripe_customer_id, stripe_setup_intent_id')
+      .select('id, stripe_customer_id, stripe_setup_intent_id, card_saved')
       .eq('profile_id', user.id)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -126,6 +117,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'No application to attach payment to' },
         { status: 400 }
+      );
+    }
+
+    // A stray POST must never replace a confirmed SetupIntent with a new one.
+    if (application.card_saved === true) {
+      return NextResponse.json(
+        { error: 'A card is already recorded on this application' },
+        { status: 409 }
       );
     }
 

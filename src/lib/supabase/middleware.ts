@@ -216,6 +216,13 @@ export async function updateSession(request: NextRequest) {
     const isPending       = profile?.application_status === 'pending';
     const isPartner       = profile?.member_type === 'partner';
     const isListing       = profile?.member_type === 'listing';
+    // Live membership keeps the portal while a business application is pending.
+    // past_due is included: they still have a membership and need settings.
+    const hasLiveMembership =
+      profile?.subscription_status === 'active' ||
+      profile?.subscription_status === 'trialing' ||
+      profile?.subscription_status === 'past_due' ||
+      profile?.membership_override === true;
 
     // ── Banned users → login with error (fallback check) ─────────────────────
     if (isBanned) {
@@ -230,8 +237,10 @@ export async function updateSession(request: NextRequest) {
       return bannedRedirect;
     }
 
-    // ── Pending business applicants → holding page ────────────────────────────
-    if (isPending && !isAdmin) {
+    // ── Pending business applicants with no live membership → holding page ──
+    // Active, trialing, past_due and override members keep dashboard, settings,
+    // events and RSVP. Only accounts with no live membership see "you're on deck".
+    if (isPending && !isAdmin && !hasLiveMembership) {
       if (!path.startsWith('/pending-review')) {
         const url = request.nextUrl.clone();
         url.pathname = '/pending-review';

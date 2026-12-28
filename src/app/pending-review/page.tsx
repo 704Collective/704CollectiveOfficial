@@ -44,6 +44,17 @@ export default function PendingReviewPage() {
       router.replace('/dashboard');
       return;
     }
+    // A live member with a pending application keeps the portal. The holding
+    // page is only for accounts with no live membership.
+    const liveMembership =
+      profile.subscription_status === 'active' ||
+      profile.subscription_status === 'trialing' ||
+      profile.subscription_status === 'past_due' ||
+      profile.membership_override === true;
+    if (liveMembership && profile.application_status === 'pending') {
+      router.replace('/dashboard');
+      return;
+    }
     if (profile.application_status === 'denied') {
       router.replace('/login?error=application_denied');
       return;
