@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "Join 704 Collective - Charlotte's Young Professionals Community",
+  title: "Join 704 Collective - Charlotte's Social & Business Club",
   description:
     'Become a 704 Collective member. $49/month for unlimited events, priority access, and Charlotte\'s most active social community. Cancel anytime.',
   openGraph: {
-    title: "Join 704 Collective - Charlotte's Young Professionals Community",
+    title: "Join 704 Collective - Charlotte's Social & Business Club",
     description: 'Sign up for 704 Collective. $49/month, cancel anytime.',
     url: 'https://704collective.com/join',
     siteName: '704 Collective',

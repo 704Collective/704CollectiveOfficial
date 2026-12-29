@@ -39,7 +39,7 @@ export default function Terms() {
           <FadeUp delay={0.15}>
             <section style={sectionStyle}>
               <h2 style={h2Style}>1. What is 704 Collective?</h2>
-              <p style={pStyle}>704 Collective is a membership-based social community for young professionals in Charlotte, NC. We host events, facilitate connections, and provide access to a curated network of like-minded individuals. Our goal is to help you build meaningful relationships and discover great experiences in Charlotte.</p>
+              <p style={pStyle}>704 Collective is a membership-based social and business club in Charlotte, NC. We host events, facilitate connections, and provide access to a curated network of like-minded individuals. Our goal is to help you build meaningful relationships and discover great experiences in Charlotte.</p>
             </section>
           </FadeUp>
 
@@ -59,7 +59,7 @@ export default function Terms() {
               <li style={liStyle}>Invitations to all 704 Collective events, workshops, and experiences</li>
               <li style={liStyle}>Access to our private community channels and member-only content</li>
               <li style={liStyle}>Exclusive discounts at participating Charlotte partner businesses</li>
-              <li style={liStyle}>Connection to our network of young professionals</li>
+              <li style={liStyle}>Connection to our member network</li>
             </ul>
             <p style={pStyle}>Think of us like a gym membership or streaming service - your fee covers your access to these benefits, regardless of how often you use them. We pre-pay our vendors and reserve event capacity based on our active member count, which is why we cannot offer refunds or credits for months where you did not attend events or utilize your membership benefits.</p>
           </section>

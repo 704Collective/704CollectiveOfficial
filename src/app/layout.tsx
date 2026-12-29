@@ -35,11 +35,12 @@ export const metadata: Metadata = {
     template: "%s | 704 Collective",
   },
   description:
-    "Charlotte's membership community for young professionals. Social events, business networking, and genuine connections in the Queen City.",
+    "Charlotte's social club and business membership community. Curated events, business networking, and real connections in the Queen City.",
   keywords: [
     "704 Collective",
     "Charlotte",
-    "young professionals",
+    "social club",
+    "business membership",
     "Charlotte networking",
     "Charlotte social events",
     "Charlotte membership",
@@ -48,7 +49,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "704 Collective",
     description:
-      "Charlotte's membership community for young professionals. Social events, business networking, and genuine connections in the Queen City.",
+      "Charlotte's social club and business membership community. Curated events, business networking, and real connections in the Queen City.",
     url: "https://704collective.com",
     siteName: "704 Collective",
     images: [
@@ -56,7 +57,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "704 Collective - Charlotte Young Professionals Community",
+        alt: "704 Collective - Charlotte's Social & Business Club",
       },
     ],
     locale: "en_US",
@@ -66,7 +67,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "704 Collective",
     description:
-      "Charlotte's membership community for young professionals. Social events, business networking, and genuine connections in the Queen City.",
+      "Charlotte's social club and business membership community. Curated events, business networking, and real connections in the Queen City.",
     images: ["/og-image.png"],
   },
   robots: {

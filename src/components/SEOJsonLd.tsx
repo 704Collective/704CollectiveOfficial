@@ -2,10 +2,6 @@
 
 import { useEffect } from 'react';
 
-interface OrganizationJsonLdProps {
-  type: 'organization';
-}
-
 interface EventJsonLdProps {
   type: 'event';
   name: string;
@@ -19,7 +15,7 @@ interface EventJsonLdProps {
   eventUrl?: string;
 }
 
-type SEOJsonLdProps = OrganizationJsonLdProps | EventJsonLdProps;
+type SEOJsonLdProps = EventJsonLdProps;
 
 const CANONICAL_BASE = 'https://704collective.com';
 
@@ -40,86 +36,57 @@ export function SEOJsonLd(props: SEOJsonLdProps) {
   const eventUrl = props.type === 'event' ? props.eventUrl : undefined;
 
   useEffect(() => {
-    let jsonLdData: object[];
+    const eventSchema: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name,
+      startDate,
+      endDate,
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventStatus: 'https://schema.org/EventScheduled',
+      organizer: {
+        '@type': 'Organization',
+        name: '704 Collective',
+        url: CANONICAL_BASE,
+      },
+    };
 
-    if (type === 'organization') {
-      jsonLdData = [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'Organization',
-          name: '704 Collective',
-          url: CANONICAL_BASE,
-          description:
-            "Charlotte's community for young professionals. Events, networking, and real friendships.",
-          logo: {
-            '@type': 'ImageObject',
-            url: `${CANONICAL_BASE}/logo.png`,
-            width: 600,
-            height: 600,
-          },
-        },
-        {
-          '@context': 'https://schema.org',
-          '@type': 'WebSite',
-          name: '704 Collective',
-          url: CANONICAL_BASE,
-          description:
-            "Join Charlotte's young professionals community for curated events and real friendships.",
-        },
-      ];
-    } else {
-      const eventSchema: Record<string, unknown> = {
-        '@context': 'https://schema.org',
-        '@type': 'Event',
-        name,
-        startDate,
-        endDate,
-        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        eventStatus: 'https://schema.org/EventScheduled',
-        organizer: {
-          '@type': 'Organization',
-          name: '704 Collective',
-          url: CANONICAL_BASE,
-        },
-      };
-
-      if (description) {
-        eventSchema.description = description;
-      }
-
-      if (imageUrl) {
-        eventSchema.image = imageUrl;
-      }
-
-      if (eventUrl) {
-        eventSchema.url = eventUrl;
-      }
-
-      if (locationName) {
-        eventSchema.location = {
-          '@type': 'Place',
-          name: locationName,
-          ...(locationAddress && {
-            address: {
-              '@type': 'PostalAddress',
-              streetAddress: locationAddress,
-            },
-          }),
-        };
-      }
-
-      if (ticketPrice !== undefined) {
-        eventSchema.offers = {
-          '@type': 'Offer',
-          price: (ticketPrice / 100).toFixed(2),
-          priceCurrency: 'USD',
-          availability: 'https://schema.org/InStock',
-          url: eventUrl || CANONICAL_BASE,
-        };
-      }
-
-      jsonLdData = [eventSchema];
+    if (description) {
+      eventSchema.description = description;
     }
+
+    if (imageUrl) {
+      eventSchema.image = imageUrl;
+    }
+
+    if (eventUrl) {
+      eventSchema.url = eventUrl;
+    }
+
+    if (locationName) {
+      eventSchema.location = {
+        '@type': 'Place',
+        name: locationName,
+        ...(locationAddress && {
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: locationAddress,
+          },
+        }),
+      };
+    }
+
+    if (ticketPrice !== undefined) {
+      eventSchema.offers = {
+        '@type': 'Offer',
+        price: (ticketPrice / 100).toFixed(2),
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+        url: eventUrl || CANONICAL_BASE,
+      };
+    }
+
+    const jsonLdData: object[] = [eventSchema];
 
     // Inject script tags
     const scripts = jsonLdData.map((data) => {

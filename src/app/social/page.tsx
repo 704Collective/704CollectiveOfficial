@@ -200,7 +200,7 @@ export default function SocialPage() {
                   marginBottom: '12px',
                 }}
               >
-                Charlotte&apos;s Community for Young Professionals
+                Charlotte&apos;s Social Club
               </p>
               <p
                 style={{

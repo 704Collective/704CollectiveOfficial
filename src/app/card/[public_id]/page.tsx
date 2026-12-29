@@ -106,7 +106,7 @@ export default async function PublicCardPage({ params }: Props) {
       <div className="mt-12 text-center max-w-sm">
         <div className="h-px bg-gradient-to-r from-transparent via-[#C6A664]/25 to-transparent mb-8" />
         <p className="text-white/45 text-sm mb-5 leading-relaxed">
-          Connect with Charlotte&apos;s premier young professional and business community.
+          Connect with Charlotte&apos;s social and business club.
         </p>
         <Link
           href="https://704collective.com"

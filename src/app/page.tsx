@@ -195,7 +195,7 @@ export default async function Home() {
                   margin: "0 auto 40px auto",
                 }}
               >
-                Charlotte&apos;s members-only community for young professionals - built around 10 curated experiences every month and the people worth knowing in this city.
+                Charlotte&apos;s members-only social and business club - built around 10 curated experiences every month and the people worth knowing in this city.
               </p>
             </FadeUp>
 
@@ -1337,7 +1337,7 @@ export default async function Home() {
               {[
                 {
                   q: "What is 704 Collective?",
-                  a: "704 Collective is Charlotte's members-only community for young professionals - two tracks, one community. 704 Social is built around 10 curated experiences every month and the friendships that come from actually showing up. 704 Business is the professional side - mastermind sessions, keynote rooms, referral networks, and direct access to Charlotte's most driven founders and operators.",
+                  a: "704 Collective is Charlotte's social club and business membership community - two tracks, one community. 704 Social is built around 10 curated experiences every month and the friendships that come from actually showing up. 704 Business is the professional side - mastermind sessions, keynote rooms, referral networks, and direct access to Charlotte's most driven founders and operators.",
                 },
                 {
                   q: "What does my membership cover?",
@@ -1474,8 +1474,8 @@ export default async function Home() {
                 }}
               >
                 <BfSaleGate
-                  whenOff={<>{SOCIAL_TIER.monthlyPriceFull}. 10 curated events. Charlotte&apos;s most intentional young professional community.</>}
-                  whenOn={<>${BF_SALE.price}/month for your first {BF_SALE.months} months. Black Friday only. 10 curated events. Charlotte&apos;s most intentional young professional community.</>}
+                  whenOff={<>{SOCIAL_TIER.monthlyPriceFull}. 10 curated events. Charlotte&apos;s most intentional social and business club.</>}
+                  whenOn={<>${BF_SALE.price}/month for your first {BF_SALE.months} months. Black Friday only. 10 curated events. Charlotte&apos;s most intentional social and business club.</>}
                 />
               </p>
             </FadeUp>

@@ -228,7 +228,7 @@ function JoinInner({ bfCouponSet }: { bfCouponSet: boolean }) {
   const searchParams = useSearchParams();
   const plan = searchParams.get('plan');
   const { user, profile, isActiveMember, loading: authLoading } = useAuth();
-  usePageTitle("Join 704 Collective - Charlotte's Young Professionals Community");
+  usePageTitle("Join 704 Collective - Charlotte's Social & Business Club");
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
 
