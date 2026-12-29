@@ -4,6 +4,8 @@ import { Suspense, type ReactNode } from 'react';
 import { MockupShell } from '@/components/mockup/network-v2/MockupShell';
 import { networkV2MockupLive } from '@/lib/network/mockupFlag';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
   title: 'The Network mockup',
