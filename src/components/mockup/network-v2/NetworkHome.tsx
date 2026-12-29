@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { HUB_ACCENTS, HUB_COPY, type HubSlug } from '@/lib/network/hubs';
 import { businessesForPerson, MOCK_LISTINGS, MOCK_PEOPLE } from '@/lib/mockup/networkV2/fixtures';
 import type { MockListing, MockPerson } from '@/lib/mockup/networkV2/types';
+import { preloadMockImages } from '@/lib/mockup/networkV2/imageCache';
 import { IntroSheet } from './IntroSheet';
-import { NeutralTile, SampleTag, useMockRole } from './MockupShell';
+import { MockPhoto } from './MockPhoto';
+import { SampleTag, useMockRole } from './MockupShell';
 
 type Tab = 'all' | HubSlug;
 type Pane = 'people' | 'businesses';
@@ -29,13 +31,25 @@ function sortPeople(people: MockPerson[]): MockPerson[] {
   return [...founders, ...rest];
 }
 
+let visitOrder: string[] | null = null;
+
+function defaultPeopleOrder(people: MockPerson[]): MockPerson[] {
+  return [...people.filter((person) => person.founder), ...people.filter((person) => !person.founder)];
+}
+
+function orderPeople(people: MockPerson[]): MockPerson[] {
+  if (!visitOrder) return defaultPeopleOrder(people);
+  const rank = new Map(visitOrder.map((id, index) => [id, index]));
+  return [...people].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+}
+
 export function NetworkHome() {
   const role = useMockRole();
   const params = useSearchParams();
   const as = params.get('as') ?? role;
   const [tab, setTab] = useState<Tab>('all');
   const [pane, setPane] = useState<Pane>('people');
-  const [people, setPeople] = useState<MockPerson[]>([]);
+  const [people, setPeople] = useState<MockPerson[]>(() => defaultPeopleOrder(MOCK_PEOPLE));
   const [intro, setIntro] = useState<{ kind: 'person' | 'business'; name: string } | null>(null);
 
   const visiblePeople = useMemo(
@@ -48,7 +62,12 @@ export function NetworkHome() {
   );
 
   useEffect(() => {
-    setPeople(sortPeople(visiblePeople));
+    preloadMockImages();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!visitOrder) visitOrder = sortPeople(MOCK_PEOPLE).map((person) => person.id);
+    setPeople(orderPeople(visiblePeople));
   }, [visiblePeople]);
 
   const q = `as=${as}`;
@@ -100,19 +119,25 @@ export function NetworkHome() {
         </button>
       </div>
 
-      {pane === 'people' ? (
-        <ul className="space-y-3" data-testid="people-list" data-order={people.map((p) => p.id).join(',')}>
-          {people.map((person) => (
-            <PersonCard key={person.id} person={person} q={q} onIntro={() => setIntro({ kind: 'person', name: person.name })} />
-          ))}
-        </ul>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="business-grid">
-          {visibleListings.map((listing) => (
-            <BusinessCard key={listing.id} listing={listing} q={q} onIntro={() => setIntro({ kind: 'business', name: listing.companyName })} />
-          ))}
-        </ul>
-      )}
+      <ul
+        className={`space-y-3 ${pane === 'people' ? '' : 'hidden'}`}
+        data-testid="people-list"
+        data-order={people.map((p) => p.id).join(',')}
+        hidden={pane !== 'people'}
+      >
+        {people.map((person) => (
+          <PersonCard key={person.id} person={person} q={q} onIntro={() => setIntro({ kind: 'person', name: person.name })} />
+        ))}
+      </ul>
+      <ul
+        className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${pane === 'businesses' ? '' : 'hidden'}`}
+        data-testid="business-grid"
+        hidden={pane !== 'businesses'}
+      >
+        {visibleListings.map((listing) => (
+          <BusinessCard key={listing.id} listing={listing} q={q} onIntro={() => setIntro({ kind: 'business', name: listing.companyName })} />
+        ))}
+      </ul>
 
       {intro ? <IntroSheet kind={intro.kind} name={intro.name} onClose={() => setIntro(null)} /> : null}
     </section>
@@ -126,7 +151,7 @@ function PersonCard({ person, q, onIntro }: { person: MockPerson; q: string; onI
     <li className="rounded-xl border border-white/[0.08] bg-[#222] p-4" data-testid="person-card" data-person={person.id}>
       <div className="flex gap-3">
         <Link href={`/mockup/network/people/${person.id}?${q}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white/5">
-          {person.headshotUrl ? <img src={person.headshotUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={person.name} />}
+          <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-xl" width={64} height={64} eager />
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +170,7 @@ function PersonCard({ person, q, onIntro }: { person: MockPerson; q: string; onI
             {businesses.map((b) => (
               <span key={b.id} className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-white/70">
                 <span className="h-4 w-4 overflow-hidden rounded">
-                  {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={b.name} />}
+                  <MockPhoto src={b.logoUrl} label={b.name} className="rounded" width={16} height={16} eager />
                 </span>
                 {b.name}
               </span>
@@ -177,13 +202,16 @@ function BusinessCard({ listing, q, onIntro }: { listing: MockListing; q: string
     >
       <span className="text-[11px] text-white/45">{HUB_COPY[listing.hub].name}</span>
       <Link href={`/mockup/network/business/${listing.hub}/${listing.slug}?${q}`} className="mt-3 flex items-center gap-3">
-        {listing.logoUrl || listing.photoUrl ? (
-          <img src={listing.logoUrl ?? listing.photoUrl ?? ''} alt="" className="h-10 w-10 rounded-lg object-cover bg-white/5" />
-        ) : (
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold text-black" style={{ backgroundColor: accent.soft }}>
-            {listing.companyName.slice(0, 1)}
-          </div>
-        )}
+        <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/5">
+          <MockPhoto
+            src={listing.logoUrl ?? listing.photoUrl}
+            label={listing.companyName}
+            className="rounded-lg"
+            width={40}
+            height={40}
+            eager
+          />
+        </span>
         <div className="min-w-0">
           <h3 className="truncate font-semibold text-white">{listing.companyName}</h3>
           <p className="truncate text-xs text-white/50">{listing.category}</p>

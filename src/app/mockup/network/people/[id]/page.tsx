@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { IntroSheet } from '@/components/mockup/network-v2/IntroSheet';
-import { NeutralTile, SampleTag, useMockRole } from '@/components/mockup/network-v2/MockupShell';
+import { MockPhoto } from '@/components/mockup/network-v2/MockPhoto';
+import { SampleTag, useMockRole } from '@/components/mockup/network-v2/MockupShell';
 import { canSeeDirectEmail } from '@/lib/mockup/networkV2/access';
 import { businessesForPerson, listingsForBusiness, personById } from '@/lib/mockup/networkV2/fixtures';
 
@@ -30,7 +31,7 @@ export default function MockPersonPage() {
       </Link>
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="h-28 w-28 overflow-hidden rounded-2xl bg-white/5">
-          {person.headshotUrl ? <img src={person.headshotUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={person.name} />}
+          <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-2xl" width={112} height={112} eager />
         </div>
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -68,7 +69,7 @@ export default function MockPersonPage() {
                   className="flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[#222] p-4"
                 >
                   <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/5">
-                    {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={b.name} />}
+                    <MockPhoto src={b.logoUrl} label={b.name} className="rounded-lg" width={40} height={40} eager />
                   </span>
                   <span>
                     <p className="font-semibold">{b.name}</p>

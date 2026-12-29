@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { IntroSheet } from '@/components/mockup/network-v2/IntroSheet';
-import { NeutralTile, SampleTag, useMockRole } from '@/components/mockup/network-v2/MockupShell';
+import { MockPhoto } from '@/components/mockup/network-v2/MockPhoto';
+import { SampleTag, useMockRole } from '@/components/mockup/network-v2/MockupShell';
 import { HUB_COPY, isVisibleHub } from '@/lib/network/hubs';
 import { businessById, listingBySlug, personById } from '@/lib/mockup/networkV2/fixtures';
 
@@ -30,7 +31,7 @@ export default function MockBusinessPage() {
       </Link>
       <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#222]">
         <div className="relative h-44 bg-white/5">
-          {listing.photoUrl ? <img src={listing.photoUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={listing.companyName} />}
+          <MockPhoto src={listing.photoUrl} label={listing.companyName} className="" width={1200} height={176} eager />
         </div>
         <div className="p-5">
           <p className="text-[11px] uppercase tracking-[0.12em] text-white/45">{HUB_COPY[listing.hub].name}</p>
@@ -77,7 +78,7 @@ export default function MockBusinessPage() {
               <li key={person.id}>
                 <Link href={`/mockup/network/people/${person.id}?${q}`} className="flex w-28 flex-col items-center gap-2 text-center">
                   <span className="h-16 w-16 overflow-hidden rounded-full bg-white/5">
-                    {person.headshotUrl ? <img src={person.headshotUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={person.name} />}
+                    <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-full" width={64} height={64} eager />
                   </span>
                   <span className="text-sm font-semibold">{person.name}</span>
                   <span className="text-xs text-white/50">{person.title.slice(0, 40)}</span>
