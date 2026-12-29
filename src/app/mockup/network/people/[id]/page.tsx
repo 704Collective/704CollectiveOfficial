@@ -1,0 +1,98 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { IntroSheet } from '@/components/mockup/network-v2/IntroSheet';
+import { NeutralTile, SampleTag, useMockRole } from '@/components/mockup/network-v2/MockupShell';
+import { canSeeDirectEmail } from '@/lib/mockup/networkV2/access';
+import { businessesForPerson, listingsForBusiness, personById } from '@/lib/mockup/networkV2/fixtures';
+
+export default function MockPersonPage() {
+  const { id } = useParams<{ id: string }>();
+  const params = useSearchParams();
+  const role = useMockRole();
+  const person = personById(id);
+  const [intro, setIntro] = useState(false);
+  const q = `as=${params.get('as') ?? role}`;
+
+  if (!person) {
+    return <p className="text-white/60">Person not found.</p>;
+  }
+
+  const businesses = businessesForPerson(person);
+  const sample = person.sample.title || person.sample.askMeAbout || person.sample.bio || person.sample.socials;
+
+  return (
+    <section className="space-y-5" data-testid="person-page">
+      <Link href={`/mockup/network?${q}`} className="text-sm text-white/55">
+        Back to The Network
+      </Link>
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="h-28 w-28 overflow-hidden rounded-2xl bg-white/5">
+          {person.headshotUrl ? <img src={person.headshotUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={person.name} />}
+        </div>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">{person.name}</h1>
+            {person.foundingMember ? (
+              <span className="rounded-full bg-[#C6A664]/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C6A664]">
+                Founding Member
+              </span>
+            ) : null}
+            {sample ? <SampleTag /> : null}
+          </div>
+          <p className="mt-1 text-white/65">{person.title.slice(0, 40)}</p>
+          {canSeeDirectEmail(role) ? <p className="mt-2 text-sm text-[#C6A664]">{person.email}</p> : null}
+          <button
+            type="button"
+            onClick={() => setIntro(true)}
+            className="mt-3 rounded-full bg-[#C6A664] px-4 py-2 text-sm font-semibold text-black"
+            data-testid="btn-intro-person"
+          >
+            Request intro
+          </button>
+        </div>
+      </div>
+      <p className="max-w-2xl text-sm leading-6 text-white/75">{person.bio.slice(0, 1000)}</p>
+      <div>
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-white/45">Businesses</h2>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {businesses.map((b) => {
+            const listing = listingsForBusiness(b.id)[0];
+            if (!listing) return null;
+            return (
+              <li key={b.id}>
+                <Link
+                  href={`/mockup/network/business/${listing.hub}/${listing.slug}?${q}`}
+                  className="flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[#222] p-4"
+                >
+                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/5">
+                    {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-full w-full object-cover" /> : <NeutralTile label={b.name} />}
+                  </span>
+                  <span>
+                    <p className="font-semibold">{b.name}</p>
+                    <p className="mt-1 text-sm text-white/55">{listing.hook}</p>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div>
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-white/45">Social links</h2>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {person.socials.map((s) => (
+            <li key={s.label}>
+              <a href={s.href} className="rounded-full border border-white/15 px-3 py-1 text-sm text-white/75">
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {intro ? <IntroSheet kind="person" name={person.name} onClose={() => setIntro(false)} /> : null}
+    </section>
+  );
+}
