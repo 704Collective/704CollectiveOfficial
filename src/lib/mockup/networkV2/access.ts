@@ -29,3 +29,5 @@ export const ROLE_PERSONA: Record<MockRole, string> = {
   partner: 'karim',
   admin: 'adam',
 };
+
+export const MOCK_VIEWER_PERSON_ID = 'adam';

@@ -279,6 +279,16 @@ export const MOCK_BUSINESSES: MockBusiness[] = [
     introEmail: 'antonio@example.com',
     sampleTeamOrder: false,
   },
+  {
+    id: 'biz-704',
+    name: '704 Collective',
+    logoUrl: '/logo-nav.svg',
+    listingIds: [],
+    teamIds: ['adam', 'timi', 'gabbi'],
+    ownerId: 'adam',
+    introEmail: 'hello@example.com',
+    sampleTeamOrder: false,
+  },
 ];
 
 const SAMPLE_SOCIALS = [
@@ -298,7 +308,7 @@ export const MOCK_PEOPLE: MockPerson[] = [
     founder: true,
     hubs: ['nest', 'foundry', 'experience', 'reset'],
     extraHubs: [],
-    businessIds: ['biz-clt', 'biz-cltfe'],
+    businessIds: ['biz-704', 'biz-clt', 'biz-cltfe'],
     email: 'adam@example.com',
     socials: SAMPLE_SOCIALS,
     sample: { title: false, askMeAbout: true, bio: true, socials: true, email: true },
@@ -314,7 +324,7 @@ export const MOCK_PEOPLE: MockPerson[] = [
     founder: true,
     hubs: ['nest', 'foundry', 'experience', 'reset'],
     extraHubs: [],
-    businessIds: ['biz-clt', 'biz-cltfe'],
+    businessIds: ['biz-704', 'biz-clt', 'biz-cltfe'],
     email: 'timi@example.com',
     socials: SAMPLE_SOCIALS,
     sample: { title: false, askMeAbout: true, bio: true, socials: true, email: true },
@@ -334,7 +344,7 @@ export const MOCK_PEOPLE: MockPerson[] = [
       { hub: 'foundry', reason: 'Placed by hand so members can reach a founder in every hub.' },
       { hub: 'reset', reason: 'Placed by hand so members can reach a founder in every hub.' },
     ],
-    businessIds: ['biz-palm'],
+    businessIds: ['biz-704', 'biz-palm'],
     email: 'gabbi@example.com',
     socials: SAMPLE_SOCIALS,
     sample: { title: false, askMeAbout: true, bio: true, socials: true, email: true },
@@ -556,7 +566,7 @@ export function listingsForBusiness(businessId: string): MockListing[] {
 export function businessesForPerson(person: MockPerson): MockBusiness[] {
   return person.businessIds
     .map((id) => businessById(id))
-    .filter((b): b is MockBusiness => Boolean(b && b.listingIds.length));
+    .filter((b): b is MockBusiness => Boolean(b));
 }
 
 export function hubsCoveredByBusinesses(person: MockPerson): string[] {
