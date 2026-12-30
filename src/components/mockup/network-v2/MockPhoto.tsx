@@ -123,7 +123,7 @@ export function MockPhoto({
               loading={eager ? 'eager' : 'lazy'}
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover"
-              style={{ opacity: ready ? 1 : 0 }}
+              style={{ opacity: ready ? 1 : 0, objectPosition: missing === 'headshot' ? '50% 15%' : undefined }}
               onLoad={() => setReady(true)}
               onError={() => {
                 if (attempt === 0) {

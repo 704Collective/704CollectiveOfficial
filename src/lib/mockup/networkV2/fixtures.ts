@@ -1,6 +1,7 @@
 import type { AttachRequest, MockBusiness, MockLead, MockListing, MockPerson } from './types';
 
 const HUB = 'https://bnmtynevbuplqpuqvmna.supabase.co/storage/v1/object/public/hub-files/listings';
+const AVATARS = 'https://bnmtynevbuplqpuqvmna.supabase.co/storage/v1/object/public/avatars';
 
 export const MOCK_LISTINGS: MockListing[] = [
   {
@@ -303,7 +304,7 @@ export const MOCK_PEOPLE: MockPerson[] = [
     title: 'Co-Founder, 704 Collective',
     askMeAbout: 'Charlotte events, local intros, and city guide partnerships',
     bio: 'Adam co-founded 704 Collective and runs CLTBucketlist. He helps members and local businesses find the right people in Charlotte, from a first event to a lasting partnership.',
-    headshotUrl: null,
+    headshotUrl: `${AVATARS}/d98db64f-7d7e-4006-aaee-12894a6f15da/avatar.jpeg?t=1786982304449`,
     foundingMember: true,
     founder: true,
     hubs: ['nest', 'foundry', 'experience', 'reset'],
@@ -403,7 +404,7 @@ export const MOCK_PEOPLE: MockPerson[] = [
     title: 'Mortgage lender',
     askMeAbout: 'First-time buyers, NC and SC loans, and closing timelines',
     bio: 'Larry is a 20+ year mortgage veteran at Advisors Home Mortgage. He helps first-time buyers get to the closing table with clear guidance.',
-    headshotUrl: null,
+    headshotUrl: `${AVATARS}/4650a74b-1c40-4c50-9fa3-4345574e2e1b/avatar.png?t=1792440911759`,
     foundingMember: true,
     founder: false,
     hubs: ['nest'],
