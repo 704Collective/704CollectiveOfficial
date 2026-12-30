@@ -217,20 +217,24 @@ function PersonCard({ person, q, onIntro }: { person: MockPerson; q: string; onI
             Founding Member
           </span>
         ) : null}
-        {isSelf ? (
-          <span className="mt-3 text-xs text-white/45" data-testid="this-is-you">
-            This is you
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={onIntro}
-            className="mt-3 w-fit rounded-full bg-[#C6A664] px-3 py-1.5 text-xs font-semibold text-black"
-            data-testid="btn-intro-person"
-          >
-            Request intro
-          </button>
-        )}
+        <div className="mt-auto pt-3" data-testid="person-card-action">
+          <div className="flex min-h-7 items-center">
+            {isSelf ? (
+              <span className="text-xs text-white/45" data-testid="this-is-you">
+                This is you
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onIntro}
+                className="w-fit rounded-full bg-[#C6A664] px-3 py-1.5 text-xs font-semibold text-black"
+                data-testid="btn-intro-person"
+              >
+                Request intro
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </li>
   );

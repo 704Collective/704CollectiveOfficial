@@ -40,8 +40,10 @@ export type MockListing = {
   neighborhood: string;
   logoUrl: string | null;
   photoUrl: string | null;
-  hasWebsite: boolean;
-  hasInstagram: boolean;
+  /** Per-listing banner override. Omit to use the default upper-third focal point. */
+  banner?: { position: string; fit?: 'cover' | 'contain'; background?: string };
+  websiteUrl: string | null;
+  instagramUrl: string | null;
 };
 
 export type MockBusiness = {

@@ -34,6 +34,9 @@ export function MockPhoto({
   height,
   eager = false,
   missing = 'logo',
+  position,
+  fit,
+  background,
 }: {
   src: string | null | undefined;
   label: string;
@@ -42,6 +45,9 @@ export function MockPhoto({
   height: number;
   eager?: boolean;
   missing?: 'logo' | 'headshot';
+  position?: string;
+  fit?: 'cover' | 'contain';
+  background?: string;
 }) {
   const cached = src ? cachedImageSrc(src) : null;
   const [display, setDisplay] = useState<string | null>(cached ?? src ?? null);
@@ -123,7 +129,12 @@ export function MockPhoto({
               loading={eager ? 'eager' : 'lazy'}
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover"
-              style={{ opacity: ready ? 1 : 0, objectPosition: missing === 'headshot' ? '50% 15%' : undefined }}
+              style={{
+                opacity: ready ? 1 : 0,
+                objectPosition: position ?? (missing === 'headshot' ? '50% 15%' : undefined),
+                objectFit: fit,
+                backgroundColor: background,
+              }}
               onLoad={() => setReady(true)}
               onError={() => {
                 if (attempt === 0) {
