@@ -4,6 +4,7 @@ import { MOCK_BUSINESSES, MOCK_LISTINGS, MOCK_PEOPLE } from './fixtures';
 
 const dataUrls = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();
+const failed = new Set<string>();
 const keepAlive: HTMLImageElement[] = [];
 
 function mimeFor(src: string): string {
@@ -24,8 +25,39 @@ function toDataUrl(img: HTMLImageElement, src: string): string {
   }
 }
 
+function loadImage(src: string, cors: boolean): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (ok && img.naturalWidth > 0) resolve(img);
+      else reject(new Error('image failed'));
+    };
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
+    img.src = src;
+    if (img.complete) finish(img.naturalWidth > 0);
+  });
+}
+
+async function loadWithRetry(src: string, cors: boolean): Promise<HTMLImageElement> {
+  try {
+    return await loadImage(src, cors);
+  } catch {
+    return await loadImage(src, cors);
+  }
+}
+
 export function cachedImageSrc(src: string): string | null {
   return dataUrls.get(src) ?? null;
+}
+
+export function imageFailed(src: string): boolean {
+  return failed.has(src);
 }
 
 export function ensureCachedImage(src: string): Promise<string> {
@@ -34,23 +66,28 @@ export function ensureCachedImage(src: string): Promise<string> {
   const existing = pending.get(src);
   if (existing) return existing;
 
-  const job = new Promise<string>((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-    img.onload = () => {
-      const cached = toDataUrl(img, src);
+  const job = (async () => {
+    try {
+      const img = await loadWithRetry(src, false);
+      let cached = src;
+      try {
+        const corsImg = await loadImage(src, true);
+        cached = toDataUrl(corsImg, src);
+      } catch {
+        cached = src;
+      }
       dataUrls.set(src, cached);
+      failed.delete(src);
       keepAlive.push(img);
+      return cached;
+    } catch {
+      failed.add(src);
+      return src;
+    } finally {
       pending.delete(src);
-      resolve(cached);
-    };
-    img.onerror = () => {
-      pending.delete(src);
-      resolve(src);
-    };
-    img.src = src;
-  });
+    }
+  })();
+
   pending.set(src, job);
   return job;
 }

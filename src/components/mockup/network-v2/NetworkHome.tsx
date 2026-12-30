@@ -151,7 +151,7 @@ function PersonCard({ person, q, onIntro }: { person: MockPerson; q: string; onI
     <li className="rounded-xl border border-white/[0.08] bg-[#222] p-4" data-testid="person-card" data-person={person.id}>
       <div className="flex gap-3">
         <Link href={`/mockup/network/people/${person.id}?${q}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white/5">
-          <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-xl" width={64} height={64} eager />
+          <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-xl" width={64} height={64} eager missing="headshot" />
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

@@ -78,7 +78,7 @@ export default function MockBusinessPage() {
               <li key={person.id}>
                 <Link href={`/mockup/network/people/${person.id}?${q}`} className="flex w-28 flex-col items-center gap-2 text-center">
                   <span className="h-16 w-16 overflow-hidden rounded-full bg-white/5">
-                    <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-full" width={64} height={64} eager />
+                    <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-full" width={64} height={64} eager missing="headshot" />
                   </span>
                   <span className="text-sm font-semibold">{person.name}</span>
                   <span className="text-xs text-white/50">{person.title.slice(0, 40)}</span>

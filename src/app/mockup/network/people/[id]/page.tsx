@@ -31,7 +31,7 @@ export default function MockPersonPage() {
       </Link>
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="h-28 w-28 overflow-hidden rounded-2xl bg-white/5">
-          <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-2xl" width={112} height={112} eager />
+          <MockPhoto src={person.headshotUrl} label={person.name} className="rounded-2xl" width={112} height={112} eager missing="headshot" />
         </div>
         <div>
           <div className="flex flex-wrap items-center gap-2">
